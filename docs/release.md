@@ -1,0 +1,41 @@
+# Yayın
+
+## 1. Sürüm
+
+`Directory.Build.props` içindeki `Version` değerini artır. MSI yükseltmesi ilk üç sayıya bakar.
+
+## 2. İmza
+
+İmzasız kurulum dosyasında Windows SmartScreen "bilinmeyen yayıncı" uyarısı gösterir. Kod imzalama sertifikası sertifika otoritesinden kimlik doğrulamasıyla alınır. Sertifika kullanıcının deposundayken:
+
+```powershell
+.\build.ps1 -CertificateThumbprint <parmak izi>
+```
+
+Program dosyaları, MSI, kurulum motoru ve kurulum programı imzalanır ve zaman damgası eklenir. Sertifika veya parolası depoya konmaz.
+
+## 3. Elle denetim
+
+Temiz bir Windows 10 ve Windows 11 kurulumunda:
+
+- [ ] Kurulum, başlatma, eski sürümün üzerine yükseltme ve kaldırma
+- [ ] Türkçe ve İngilizce; açık, koyu ve yüksek karşıtlık tema; %100, %150 ve %200 ölçek
+- [ ] Bir başlangıç programını kapat, Görev Yöneticisi'nde doğrula, geri al. Aynısını tüm kullanıcılara ait bir kayıtla yap
+- [ ] Temizlik yap ve geri al; dosyaların yerine döndüğünü doğrula
+- [ ] Disk sağlığı, sıcaklık ve pil bilgisi olan ve olmayan bilgisayar
+- [ ] İnternet varken, yokken ve DNS bozukken ağ testi
+- [ ] Yalnızca klavye ve Ekran Okuyucusu ile kullanım
+
+## 4. Kaynak kullanımı
+
+Bench açıkken, istenen durumda (pencere açık, simge durumunda, bildirim alanında):
+
+```powershell
+.\tools\measure.ps1 -Seconds 300
+```
+
+Sonuçlar ölçülmeden herhangi bir bellek veya işlemci iddiası yayımlanmaz.
+
+## 5. Yayımlama
+
+`artifacts` içindeki kurulum programı, MSI, ZIP ve `SHA256SUMS.txt` birlikte yayımlanır.

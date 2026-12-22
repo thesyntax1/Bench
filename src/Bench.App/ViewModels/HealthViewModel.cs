@@ -104,7 +104,7 @@ public sealed class HealthViewModel(AppServices services, IShell shell) : PageVi
             d.TemperatureCelsius is { } t ? $"{t.ToString("0", Loc.Culture)} °C" : null,
             d.WearPercent is { } w ? Loc.T("health.disk.wear", Format.Percent(w)) : null,
         }.OfType<string>()), Loc.T("disk.health." + d.Health), d.Health)).ToList();
-        DisksNote = facts.Hardware.Disks is null ? Loc.T("health.disks.unavailable") : "";
+        DisksNote = Disks.Count == 0 ? Loc.T("health.disks.unavailable") : "";
 
         Temperatures = (facts.Hardware.ThermalZones ?? []).Select(z => new Fact(z.Name, $"{z.Celsius.ToString("0", Loc.Culture)} °C")).ToList();
         TemperatureNote = Loc.T(Temperatures.Count == 0 ? "health.thermal.unavailable" : "health.thermal.note");

@@ -21,13 +21,19 @@
                   <TextBlock Text="{Binding Why}" Style="{StaticResource MutedText}" />
                   <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" FontSize="12" Visibility="{Binding HasFiles, Converter={StaticResource VisibleWhen}}" />
                 </StackPanel>
-                <TextBlock Grid.Column="2" Text="{Binding Size}" Style="{StaticResource Number}" FontWeight="SemiBold" VerticalAlignment="Top" />
+                <TextBlock x:Name="Size" Grid.Column="2" Text="{Binding Size}" Style="{StaticResource Number}" FontWeight="SemiBold" VerticalAlignment="Top" />
                 <Button Grid.Column="3" Style="{StaticResource QuietButton}" Padding="4" Margin="12,0,0,0" VerticalAlignment="Top" ToolTip="{Binding Folder}" AutomationProperties.Name="{i:T common.openfolder}" CommandParameter="{Binding}"
                         Command="{Binding DataContext.Reveal, RelativeSource={RelativeSource AncestorType=UserControl}}" IsEnabled="{Binding HasFiles}">
                   <Path Data="{StaticResource Icon.Folder}" Style="{StaticResource Icon}" />
                 </Button>
               </Grid>
             </Border>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding HasFiles}" Value="False">
+                <Setter TargetName="Size" Property="FontWeight" Value="Normal" />
+                <Setter TargetName="Size" Property="Foreground" Value="{DynamicResource Muted}" />
+              </DataTrigger>
+            </DataTemplate.Triggers>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

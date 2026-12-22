@@ -1,0 +1,94 @@
+using System.Diagnostics;
+using Bench.Core.Startup;
+using Bench.Platform;
+using Microsoft.Win32;
+
+namespace Bench.Platform.Tests;
+
+/// <summary>These run against the real machine, so they check plausibility rather than exact values.</summary>
+public class PlatformTests
+{
+    private const string RunPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string ApprovedPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+
+    [Fact]
+    public void System_readings_are_plausible()
+    {
+        var probe = new SystemProbe();
+        var info = probe.GetSystemInfo();
+        Assert.NotEqual("", info.OsName);
+        Assert.True(info.LogicalCores > 0);
+        Assert.InRange(info.BootTime, DateTimeOffset.Now.AddYears(-2), DateTimeOffset.Now);
+        probe.Sample();
+        Thread.Sleep(300);
+        var sample = probe.Sample();
+        Assert.InRange(sample.CpuPercent, 0, 100);
+        Assert.InRange(sample.MemoryPercent, 1, 100);
+        Assert.Contains(probe.GetVolumes(), v => v.IsSystem && v.TotalBytes > 0);
+    }
+
+    [Fact]
+    public void Hardware_that_cannot_be_read_is_null_not_an_error() => Assert.NotNull(new SystemProbe().GetHardware());
+
+    [Fact]
+    public void Process_list_contains_this_process_with_its_start_time()
+    {
+        using var self = Process.GetCurrentProcess();
+        var sample = Assert.Single(new ProcessProbe().Sample(), p => p.Pid == Environment.ProcessId);
+        Assert.InRange((sample.StartTime.LocalDateTime - self.StartTime).TotalSeconds, -2, 2);
+        Assert.True(sample.CpuTime > TimeSpan.Zero);
+    }
+
+    [Fact]
+    public void Process_with_a_different_start_time_is_never_ended()
+    {
+        using var child = Process.Start(new ProcessStartInfo("cmd.exe", "/c pause") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true })!;
+        try
+        {
+            var probe = new ProcessProbe();
+            Assert.Throws<InvalidOperationException>(() => probe.Terminate(child.Id, child.StartTime.AddMinutes(-5)));
+            Assert.False(child.HasExited);
+            probe.Terminate(child.Id, child.StartTime);
+            Assert.True(child.WaitForExit(5000));
+        }
+        finally
+        {
+            if (!child.HasExited) child.Kill();
+        }
+    }
+
+    [Fact]
+    public void Startup_entry_is_switched_without_touching_its_command()
+    {
+        const string name = "BenchTestEntry";
+        const string command = "\"C:\\Windows\\System32\\cmd.exe\" /c exit";
+        using var run = Registry.CurrentUser.CreateSubKey(RunPath, writable: true);
+        run.SetValue(name, command);
+        try
+        {
+            var store = new StartupStore();
+            StartupEntry Entry() => store.Read().Single(e => e.Source == StartupSource.UserRegistry && e.ValueName == name);
+            Assert.True(Entry().IsEnabled && Entry().TargetExists);
+            store.SetEnabled(Entry().Id, false);
+            Assert.False(Entry().IsEnabled);
+            Assert.Equal(command, run.GetValue(name));
+            store.SetEnabled(Entry().Id, true);
+            Assert.True(Entry().IsEnabled);
+        }
+        finally
+        {
+            run.DeleteValue(name, throwOnMissingValue: false);
+            using var approved = Registry.CurrentUser.OpenSubKey(ApprovedPath, writable: true);
+            approved?.DeleteValue(name, throwOnMissingValue: false);
+        }
+    }
+
+    [Theory]
+    [InlineData("--set-startup")]
+    [InlineData("--set-startup", "MachineRegistry|X", "maybe")]
+    [InlineData("--set-startup", "..\\..\\Other", "on")]
+    public void Elevated_helper_rejects_malformed_requests(params string[] args) => Assert.Equal(2, StartupStore.RunHelper(args));
+
+    [Fact]
+    public void Recycle_bin_can_be_measured() => Assert.True(new RecycleBin().Query().Bytes >= 0);
+}

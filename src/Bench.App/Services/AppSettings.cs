@@ -40,9 +40,21 @@ public sealed class AppSettings(SettingsStore store)
         }
         set
         {
+            if (!value)
+            {
+                ForgetStartup();
+                return;
+            }
+
             using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);
-            if (value) key.SetValue(RunValue, $"\"{Environment.ProcessPath}\" {HiddenSwitch}");
-            else key.DeleteValue(RunValue, throwOnMissingValue: false);
+            key.SetValue(RunValue, $"\"{Environment.ProcessPath}\" {HiddenSwitch}");
         }
+    }
+
+    /// <summary>Also called by the uninstaller, so no dead startup entry is left behind.</summary>
+    public static void ForgetStartup()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+        key?.DeleteValue(RunValue, throwOnMissingValue: false);
     }
 }

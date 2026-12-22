@@ -9,6 +9,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Description>Bench</Description>
     <StartupObject>Bench.App.Program</StartupObject>
+    <!-- Program.Main is the entry point, so App.xaml is compiled as a page and no second Main is generated. -->
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
     <!-- One collector thread and memory returned to Windows promptly: this app idles far more than it works. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>false</TieredPGO>

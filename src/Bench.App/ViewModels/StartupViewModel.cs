@@ -36,7 +36,7 @@ public sealed class StartupViewModel : PageViewModel
     public AsyncCommand Toggle { get; }
     public ICommand Reveal { get; }
     public IReadOnlyList<StartupRow> Rows { get; private set => Set(ref field, value); } = [];
-    public string Summary { get; private set => Set(ref field, value); } = "";
+    public string Summary { get; private set => Set(ref field, value); } = Loc.T("overview.checking.detail");
     public IReadOnlyList<BootBar> Boots { get; private set => Set(ref field, value); } = [];
     public string BootNote { get; private set => Set(ref field, value); } = "";
 
@@ -48,7 +48,7 @@ public sealed class StartupViewModel : PageViewModel
     {
         if (Services.Diagnostics.Facts is not { } facts) return;
         Rows = Services.Diagnostics.StartupItems().Select(i => new StartupRow(i)).ToList();
-        Summary = Loc.T("startup.summary", Rows.Count(r => r.IsEnabled && r.Entry.TargetExists), Rows.Count(r => r.IsEnabled && r.Level == ImpactLevel.High));
+        Summary = Rows.Count == 0 ? Loc.T("startup.none") : Loc.T("startup.summary", Rows.Count(r => r.IsEnabled && r.Entry.TargetExists), Rows.Count(r => r.IsEnabled && r.Level == ImpactLevel.High));
 
         var boots = facts.Boots.OrderBy(b => b.Time).TakeLast(12).ToList();
         var longest = boots.Count == 0 ? 1 : boots.Max(b => b.TotalMs);

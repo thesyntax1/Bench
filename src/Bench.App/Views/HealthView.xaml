@@ -28,7 +28,8 @@
         </StackPanel>
       </Border>
 
-      <Grid Margin="0,28,0,0">
+      <TextBlock Text="{i:T overview.checking.detail}" Style="{StaticResource MutedText}" Margin="0,28,0,0" Visibility="{Binding SystemFacts, Converter={StaticResource VisibleWhen}, ConverterParameter=not}" />
+      <Grid Margin="0,28,0,0" Visibility="{Binding SystemFacts, Converter={StaticResource VisibleWhen}}">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
         <StackPanel>
           <TextBlock Text="{i:T health.volumes}" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
