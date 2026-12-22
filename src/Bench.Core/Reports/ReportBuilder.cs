@@ -51,7 +51,7 @@ public static class ReportBuilder
         TopProcesses = data.TopProcesses.Select(p => new { p.Name, Processes = p.Processes.Count, p.CpuPercent, p.MemoryBytes, p.IoBytesPerSecond }),
         Startup = data.Startup.Select(s => new { s.Entry.DisplayName, s.Entry.Source, s.Entry.Command, s.Entry.IsEnabled, Impact = s.Impact.Level, s.Impact.Evidence }),
         data.Incidents,
-        Actions = data.Actions.Select(a => new { a.Created, a.Kind, a.Title, a.State, a.Bytes }),
+        Actions = data.Actions.Select(a => new { a.Created, a.Kind, Title = a.Describe(), a.State, a.Bytes }),
     }, JsonOptions), data, hideIdentity, JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode);
 
     public static string ToHtml(ReportData d, bool hideIdentity)
@@ -113,7 +113,7 @@ public static class ReportBuilder
         {
             Section(b, "report.actions");
             Table(b, ["report.col.time", "report.col.action", "report.col.state"],
-                d.Actions.Take(50).Select(a => new[] { Format.DateTime(a.Created), a.Title, Loc.T("action.state." + a.State) }));
+                d.Actions.Take(50).Select(a => new[] { Format.DateTime(a.Created), a.Describe(), Loc.T("action.state." + a.State) }));
         }
 
         b.Append($"<footer>{E(Loc.T("report.footer", d.AppVersion))}</footer></main></body></html>");

@@ -30,7 +30,7 @@ public sealed class BenchDatabase
             id TEXT PRIMARY KEY,
             kind TEXT NOT NULL,
             created INTEGER NOT NULL,
-            title TEXT NOT NULL,
+            subject TEXT NOT NULL,
             state TEXT NOT NULL,
             payload TEXT NOT NULL,
             bytes INTEGER NOT NULL DEFAULT 0,

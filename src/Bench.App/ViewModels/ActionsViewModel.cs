@@ -26,7 +26,7 @@ public sealed class CleanupRow(CleanupPreview preview, bool selected, Action cha
 public sealed class JournalRow(ActionRecord record)
 {
     public ActionRecord Record { get; } = record;
-    public string Title => Record.Title;
+    public string Title => Record.Describe();
     public string State => Loc.T("action.state." + Record.State);
     public bool CanUndo => Record.CanUndo(DateTimeOffset.Now);
     public bool CanPurge => Record is { Kind: ActionKind.Cleanup, State: ActionState.Completed };
@@ -100,7 +100,7 @@ public sealed class ActionsViewModel : PageViewModel
             Loc.T("plan.clean.undo", (int)CleanupService.Retention.TotalDays), true, false, Loc.T("plan.clean.confirm"));
         if (!await Shell.ConfirmAsync(plan)) return;
         var previews = selected.Select(r => r.Preview).ToList();
-        var result = await Task.Run(() => Services.Cleanup.Execute(previews, Loc.T("action.cleanup", string.Join(", ", selected.Select(r => r.Name))), DateTimeOffset.Now));
+        var result = await Task.Run(() => Services.Cleanup.Execute(previews, DateTimeOffset.Now));
         Shell.Notify(Loc.T("notice.cleaned", Format.Count(result.Moved), Format.Bytes(result.Bytes), Format.Count(result.Skipped)));
         ShowJournal();
         await AnalyzeAsync();
@@ -114,7 +114,7 @@ public sealed class ActionsViewModel : PageViewModel
         var bytes = BinBytes;
         await Task.Run(() =>
         {
-            var record = Services.Journal.Run(ActionKind.RecycleBinEmptied, plan.Title, "", Services.RecycleBin.Empty);
+            var record = Services.Journal.Run(ActionKind.RecycleBinEmptied, "", "", Services.RecycleBin.Empty);
             Services.Journal.SetState(record.Id, ActionState.Completed, bytes);
         });
         Shell.Notify(Loc.T("notice.bin", Format.Bytes(bytes)));

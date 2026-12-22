@@ -62,7 +62,7 @@ if (-not $SkipInstaller) {
     Invoke-Tool dotnet wix extension add "$extension/5.0.2"
     Invoke-Tool dotnet wix build installer\Bench.wxs -arch x64 -pdbtype none -d "Version=$version" -d "PublishDir=$app" -d "IconFile=$icon" -o $msi
     Add-Signature $msi
-    Invoke-Tool dotnet wix build installer\Setup.wxs -arch x64 -pdbtype none -ext $extension -d "Version=$version" -d "MsiFile=$msi" -d "IconFile=$icon" -o $setup
+    Invoke-Tool dotnet wix build installer\Setup.wxs -arch x64 -pdbtype none -ext $extension -d "Version=$version" -d "SetupDir=$PSScriptRoot\installer" -d "MsiFile=$msi" -d "IconFile=$icon" -o $setup
 
     if ($CertificateThumbprint) {
         # The setup engine is extracted and run on its own, so it carries its own signature.

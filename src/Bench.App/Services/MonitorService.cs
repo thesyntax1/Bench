@@ -26,6 +26,7 @@ public sealed class MonitorService(ISystemProbe system, IProcessProbe processes,
     private long _minute;
     private double _cpuSum, _memorySum;
     private int _minuteCount;
+    private DateTimeOffset _nextPrune;
 
     /// <summary>Raised on a background thread after every reading.</summary>
     public event Action? Updated;
@@ -112,7 +113,12 @@ public sealed class MonitorService(ISystemProbe system, IProcessProbe processes,
             {
                 var time = DateTimeOffset.FromUnixTimeSeconds(_minute * 60);
                 metrics.Add(new MetricPoint(time, _cpuSum / _minuteCount, _memorySum / _minuteCount));
-                if (_minute % 360 == 0) metrics.Prune(time);
+                // Due with the first stored minute of a session, so short sessions keep the promised limit too.
+                if (time >= _nextPrune)
+                {
+                    metrics.Prune(time);
+                    _nextPrune = time.AddDays(1);
+                }
             }
             catch (Exception ex) when (ex is SqliteException or IOException)
             {

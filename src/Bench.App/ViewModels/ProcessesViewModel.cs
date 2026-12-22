@@ -139,10 +139,11 @@ public sealed class ProcessesViewModel : PageViewModel
     {
         if (Selected is not { } row) return;
         var group = row.Group;
-        var plan = new ActionPlan(Loc.T("plan.end.title", DetailTitle), Loc.T("plan.end.why"),
+        var name = DetailTitle; // the selection may move on while the question is open
+        var plan = new ActionPlan(Loc.T("plan.end.title", name), Loc.T("plan.end.why"),
             [Loc.T("plan.end.step", group.Processes.Count)], [Loc.T("plan.end.keep")], Loc.T("plan.end.undo"), false, false, Loc.T("plan.end.confirm"));
         if (!await Shell.ConfirmAsync(plan)) return;
-        await Task.Run(() => Services.Journal.Run(ActionKind.ProcessEnded, plan.Title, group.Name, () =>
+        await Task.Run(() => Services.Journal.Run(ActionKind.ProcessEnded, name, group.Name, () =>
         {
             Exception? failure = null;
             foreach (var process in group.Processes)

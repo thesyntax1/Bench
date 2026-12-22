@@ -71,7 +71,7 @@ public sealed class StartupViewModel : PageViewModel
                 Loc.T(enable ? "plan.startup.on.confirm" : "plan.startup.off.confirm"));
             if (!await Shell.ConfirmAsync(plan)) return;
 
-            await Task.Run(() => Services.Journal.Run(enable ? ActionKind.StartupEnabled : ActionKind.StartupDisabled, plan.Title, row.Entry.Id,
+            await Task.Run(() => Services.Journal.Run(enable ? ActionKind.StartupEnabled : ActionKind.StartupDisabled, row.Name, row.Entry.Id,
                 () => Services.Startup.SetEnabled(row.Entry.Id, enable)));
             Shell.Notify(Loc.T(enable ? "notice.startup.on" : "notice.startup.off", row.Name));
             await Services.Diagnostics.RefreshAsync();

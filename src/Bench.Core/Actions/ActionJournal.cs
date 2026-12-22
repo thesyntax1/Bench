@@ -9,13 +9,13 @@ namespace Bench.Core.Actions;
 /// </summary>
 public sealed class ActionJournal(BenchDatabase database)
 {
-    private const string Columns = "id, kind, created, title, state, payload, bytes, undo_until";
+    private const string Columns = "id, kind, created, subject, state, payload, bytes, undo_until";
 
-    public ActionRecord Begin(ActionKind kind, string title, string payload, DateTimeOffset now, DateTimeOffset? undoUntil = null)
+    public ActionRecord Begin(ActionKind kind, string subject, string payload, DateTimeOffset now, DateTimeOffset? undoUntil = null)
     {
-        var record = new ActionRecord(Guid.NewGuid().ToString("N"), kind, now, title, ActionState.Pending, payload, 0, undoUntil);
-        database.Execute($"INSERT INTO actions ({Columns}) VALUES ($id, $kind, $created, $title, $state, $payload, 0, $undo);",
-            ("$id", record.Id), ("$kind", kind.ToString()), ("$created", now.ToUnixTimeMilliseconds()), ("$title", title),
+        var record = new ActionRecord(Guid.NewGuid().ToString("N"), kind, now, subject, ActionState.Pending, payload, 0, undoUntil);
+        database.Execute($"INSERT INTO actions ({Columns}) VALUES ($id, $kind, $created, $subject, $state, $payload, 0, $undo);",
+            ("$id", record.Id), ("$kind", kind.ToString()), ("$created", now.ToUnixTimeMilliseconds()), ("$subject", subject),
             ("$state", record.State.ToString()), ("$payload", payload), ("$undo", undoUntil?.ToUnixTimeMilliseconds()));
         return record;
     }
@@ -29,9 +29,9 @@ public sealed class ActionJournal(BenchDatabase database)
     public ActionRecord? Find(string id) =>
         database.Query($"SELECT {Columns} FROM actions WHERE id = $id;", Map, ("$id", id)).FirstOrDefault();
 
-    public ActionRecord Run(ActionKind kind, string title, string payload, Action change)
+    public ActionRecord Run(ActionKind kind, string subject, string payload, Action change)
     {
-        var record = Begin(kind, title, payload, DateTimeOffset.Now);
+        var record = Begin(kind, subject, payload, DateTimeOffset.Now);
         try
         {
             change();

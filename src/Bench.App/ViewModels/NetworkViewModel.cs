@@ -33,7 +33,7 @@ public sealed class NetworkViewModel : PageViewModel
         var plan = new ActionPlan(Loc.T("plan.dns.title"), Loc.T("plan.dns.why"), [Loc.T("plan.dns.step")],
             [Loc.T("plan.dns.keep")], Loc.T("plan.dns.undo"), false, false, Loc.T("plan.dns.confirm"));
         if (!await Shell.ConfirmAsync(plan)) return;
-        await Task.Run(() => Services.Journal.Run(ActionKind.DnsFlushed, plan.Title, "", Services.Network.FlushDnsCache));
+        await Task.Run(() => Services.Journal.Run(ActionKind.DnsFlushed, "", "", Services.Network.FlushDnsCache));
         Shell.Notify(Loc.T("notice.dns"));
         await RunAsync();
     }

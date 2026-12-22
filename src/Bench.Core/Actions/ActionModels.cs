@@ -1,19 +1,28 @@
+using System.Text.Json;
+using Bench.Core.Localization;
+
 namespace Bench.Core.Actions;
 
 public enum ActionKind { StartupDisabled, StartupEnabled, Cleanup, RecycleBinEmptied, DnsFlushed, ProcessEnded }
 
 public enum ActionState { Pending, Completed, Undone, Expired, Failed }
 
+/// <param name="Subject">Name of the program that was changed; empty when the kind says it all.</param>
 public sealed record ActionRecord(
     string Id,
     ActionKind Kind,
     DateTimeOffset Created,
-    string Title,
+    string Subject,
     ActionState State,
     string Payload,
     long Bytes,
     DateTimeOffset? UndoUntil)
 {
+    /// <summary>What was done, in the current language. Only facts are stored, never a finished sentence.</summary>
+    public string Describe() => Loc.T("action.kind." + Kind, Kind == ActionKind.Cleanup
+        ? string.Join(", ", (JsonSerializer.Deserialize<string[]>(Payload) ?? []).Select(id => Loc.T("cleanup." + id)))
+        : Subject);
+
     public bool CanUndo(DateTimeOffset now) => State == ActionState.Completed
         && Kind is ActionKind.StartupDisabled or ActionKind.StartupEnabled or ActionKind.Cleanup
         && (UndoUntil is null || UndoUntil > now);

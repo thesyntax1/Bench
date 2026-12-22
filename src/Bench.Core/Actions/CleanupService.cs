@@ -90,10 +90,10 @@ public sealed class CleanupService
         return previews;
     }
 
-    public CleanupResult Execute(IReadOnlyList<CleanupPreview> previews, string title, DateTimeOffset now)
+    public CleanupResult Execute(IReadOnlyList<CleanupPreview> previews, DateTimeOffset now)
     {
         var payload = JsonSerializer.Serialize(previews.Select(p => p.Target.Id));
-        var record = _journal.Begin(ActionKind.Cleanup, title, payload, now, now + Retention);
+        var record = _journal.Begin(ActionKind.Cleanup, "", payload, now, now + Retention);
         var folder = Path.Combine(_quarantine, record.Id);
         Directory.CreateDirectory(folder);
 

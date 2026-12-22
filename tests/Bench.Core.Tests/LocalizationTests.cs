@@ -33,6 +33,7 @@ public class LocalizationTests
         Check<Diagnostics.FindingSeverity>("severity.");
         Check<Diagnostics.FindingTarget>("finding.goto.");
         Check<Bench.Core.Actions.ActionState>("action.state.");
+        Check<Bench.Core.Actions.ActionKind>("action.kind.");
         Check<Storage.FileCategory>("storage.category.");
 
         static void Check<T>(string prefix) where T : struct, Enum => Assert.All(Enum.GetNames<T>(), n => Assert.True(Loc.Has(prefix + n), prefix + n));

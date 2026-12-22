@@ -75,9 +75,14 @@ public sealed class DiagnosticsService(
     {
         // One unreadable source must not hide the others, so each is read on its own.
         var performance = Try(events.ReadBootPerformance, BootPerformance.Unavailable);
-        if (performance.Boots is { Count: > 0 } recorded) boots.Merge(recorded);
         return new MachineFacts(system.GetSystemInfo(), Try(system.GetVolumes, []), Try(system.GetHardware, HardwareSnapshot.Unavailable),
-            Try(startup.Read, []), performance, boots.Read(), Try<IReadOnlyList<Incident>?>(ReadIncidents, null), DateTimeOffset.Now);
+            Try(startup.Read, []), performance, Try(() => ReadBoots(performance), []), Try<IReadOnlyList<Incident>?>(ReadIncidents, null), DateTimeOffset.Now);
+    }
+
+    private IReadOnlyList<BootRecord> ReadBoots(BootPerformance performance)
+    {
+        if (performance.Boots is { Count: > 0 } recorded) boots.Merge(recorded);
+        return boots.Read();
     }
 
     private static T Try<T>(Func<T> read, T unavailable)

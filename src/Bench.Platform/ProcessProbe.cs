@@ -74,7 +74,8 @@ public sealed unsafe class ProcessProbe : IProcessProbe
                     Name(p),
                     p.CreateTime > 0 ? DateTimeOffset.FromFileTime(p.CreateTime) : DateTimeOffset.MinValue,
                     TimeSpan.FromTicks(p.UserTime + p.KernelTime),
-                    p.WorkingSetPrivateSize,
+                    // Some environments leave the private figure empty; the full working set is the closest measured value.
+                    p.WorkingSetPrivateSize > 0 ? p.WorkingSetPrivateSize : (long)p.WorkingSetSize,
                     p.ReadTransferCount,
                     p.WriteTransferCount,
                     (int)p.HandleCount,

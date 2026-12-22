@@ -2,6 +2,8 @@
   <Bundle Name="Bench" Manufacturer="Bench" Version="$(Version)" UpgradeCode="04F5FFEE-7625-4768-A477-2F312B2B347B" IconSourceFile="$(IconFile)" DisableModify="yes">
     <BootstrapperApplication>
       <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="" SuppressOptionsUI="yes" />
+      <!-- Setup picks this file on a Turkish Windows and its built-in English otherwise. -->
+      <Payload Name="1055\thm.wxl" SourceFile="$(SetupDir)\1055\thm.wxl" />
     </BootstrapperApplication>
     <bal:Condition Message="Bench needs 64-bit Windows 10 or Windows 11." Condition="VersionNT64 &gt;= v10.0" />
 

@@ -1,5 +1,6 @@
 using Bench.Core.Actions;
 using Bench.Core.Data;
+using Bench.Core.Localization;
 
 namespace Bench.Core.Tests;
 
@@ -41,7 +42,7 @@ public sealed class CleanupTests : IDisposable
         File.WriteAllText(path, "content");
         File.SetLastWriteTimeUtc(path, Old);
 
-        var result = _cleanup.Execute(_cleanup.Preview(Now), "test", Now);
+        var result = _cleanup.Execute(_cleanup.Preview(Now), Now);
         Assert.Equal((1, 0), (result.Moved, result.Skipped));
         Assert.False(File.Exists(path));
         Assert.Equal(7, _cleanup.QuarantinedBytes());
@@ -57,7 +58,7 @@ public sealed class CleanupTests : IDisposable
     public void Restore_never_overwrites_a_newer_file_and_stays_undoable()
     {
         var path = _folder.File("temp/old.tmp", 5, Old);
-        var action = _cleanup.Execute(_cleanup.Preview(Now), "test", Now).ActionId;
+        var action = _cleanup.Execute(_cleanup.Preview(Now), Now).ActionId;
         File.WriteAllText(path, "newer");
 
         Assert.Equal(new RestoreResult(0, 1), _cleanup.Restore(action));
@@ -75,7 +76,7 @@ public sealed class CleanupTests : IDisposable
         var path = _folder.File("temp/old.tmp", 5, Old);
         var preview = _cleanup.Preview(Now);
         File.WriteAllText(path, "in use again");
-        Assert.Equal(1, _cleanup.Execute(preview, "test", Now).Skipped);
+        Assert.Equal(1, _cleanup.Execute(preview, Now).Skipped);
         Assert.True(File.Exists(path));
     }
 
@@ -84,7 +85,7 @@ public sealed class CleanupTests : IDisposable
     {
         var outside = _folder.File("documents/thesis.docx", 5, Old);
         var forged = new CleanupPreview(_cleanup.Targets[0], [new CleanupFile(outside, 5), new CleanupFile(Path.Combine(_folder.Path, "temp", "..", "documents", "thesis.docx"), 5)]);
-        Assert.Equal(2, _cleanup.Execute([forged], "test", Now).Skipped);
+        Assert.Equal(2, _cleanup.Execute([forged], Now).Skipped);
         Assert.True(File.Exists(outside));
     }
 
@@ -92,7 +93,7 @@ public sealed class CleanupTests : IDisposable
     public void Quarantine_is_emptied_only_after_the_promised_time()
     {
         _folder.File("temp/old.tmp", 5, Old);
-        var action = _cleanup.Execute(_cleanup.Preview(Now), "test", Now).ActionId;
+        var action = _cleanup.Execute(_cleanup.Preview(Now), Now).ActionId;
         _cleanup.PurgeExpired(Now + CleanupService.Retention - TimeSpan.FromHours(1));
         Assert.Equal(5, _cleanup.QuarantinedBytes());
         _cleanup.PurgeExpired(Now + CleanupService.Retention + TimeSpan.FromHours(1));
@@ -106,5 +107,19 @@ public sealed class CleanupTests : IDisposable
     {
         Assert.Throws<InvalidOperationException>(() => _journal.Run(ActionKind.DnsFlushed, "test", "", () => throw new InvalidOperationException()));
         Assert.Equal(ActionState.Failed, Assert.Single(_journal.Read()).State);
+    }
+
+    [Fact]
+    public void History_follows_the_current_language()
+    {
+        _journal.Run(ActionKind.ProcessEnded, "Editor", "editor", () => { });
+        var cleanup = _journal.Begin(ActionKind.Cleanup, "", "[\"temp\",\"crashdumps\"]", Now);
+        var ended = _journal.Read().Single(r => r.Kind == ActionKind.ProcessEnded);
+
+        Loc.Use("tr");
+        Assert.Equal("Editor sonlandırıldı", ended.Describe());
+        Assert.Equal("Temizlendi: Geçici dosyalar, Çökme dökümleri", cleanup.Describe());
+        Loc.Use("en");
+        Assert.Equal("Editor ended", ended.Describe());
     }
 }

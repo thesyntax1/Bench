@@ -19,6 +19,7 @@ Program dosyaları, MSI, kurulum motoru ve kurulum programı imzalanır ve zaman
 Temiz bir Windows 10 ve Windows 11 kurulumunda:
 
 - [ ] Kurulum, başlatma, eski sürümün üzerine yükseltme ve kaldırma
+- [ ] Kurulum ekranı Türkçe Windows'ta Türkçe, diğerlerinde İngilizce açılıyor
 - [ ] Türkçe ve İngilizce; açık, koyu ve yüksek karşıtlık tema; %100, %150 ve %200 ölçek
 - [ ] Bir başlangıç programını kapat, Görev Yöneticisi'nde doğrula, geri al. Aynısını tüm kullanıcılara ait bir kayıtla yap
 - [ ] Temizlik yap ve geri al; dosyaların yerine döndüğünü doğrula
