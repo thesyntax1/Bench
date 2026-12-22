@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bench.App/Bench.App.csproj" />
+    <Project Path="src/Bench.Core/Bench.Core.csproj" />
+    <Project Path="src/Bench.Platform/Bench.Platform.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bench.Core.Tests/Bench.Core.Tests.csproj" />
+    <Project Path="tests/Bench.Platform.Tests/Bench.Platform.Tests.csproj" />
+  </Folder>
+</Solution>

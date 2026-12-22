@@ -1,0 +1,48 @@
+using Bench.Core.Data;
+using Microsoft.Win32;
+
+namespace Bench.App.Services;
+
+public sealed class AppSettings(SettingsStore store)
+{
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string RunValue = "Bench";
+    public const string HiddenSwitch = "--hidden";
+
+    /// <summary>"system", "tr" or "en".</summary>
+    public string Language
+    {
+        get => store.Get("language") ?? "system";
+        set => store.Set("language", value);
+    }
+
+    /// <summary>"system", "light" or "dark".</summary>
+    public string Theme
+    {
+        get => store.Get("theme") ?? "system";
+        set => store.Set("theme", value);
+    }
+
+    /// <summary>Keep recording in the notification area after the window is closed. Off unless chosen.</summary>
+    public bool KeepRunning
+    {
+        get => store.Get("keepRunning") == "1";
+        set => store.Set("keepRunning", value ? "1" : "0");
+    }
+
+    /// <summary>Stored in the user's Run key, so it appears in the product's own startup list like any other entry.</summary>
+    public bool StartWithWindows
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            return key?.GetValue(RunValue) is string;
+        }
+        set
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);
+            if (value) key.SetValue(RunValue, $"\"{Environment.ProcessPath}\" {HiddenSwitch}");
+            else key.DeleteValue(RunValue, throwOnMissingValue: false);
+        }
+    }
+}

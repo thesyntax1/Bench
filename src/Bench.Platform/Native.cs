@@ -1,0 +1,102 @@
+using System.Runtime.InteropServices;
+
+namespace Bench.Platform;
+
+internal static class Native
+{
+    public const int SystemProcessInformation = 5;
+    public const int StatusInfoLengthMismatch = unchecked((int)0xC0000004);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MemoryStatus
+    {
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhys, AvailPhys, TotalPageFile, AvailPageFile, TotalVirtual, AvailVirtual, AvailExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PowerStatus
+    {
+        public byte AcLine, BatteryFlag, BatteryPercent, SystemStatusFlag;
+        public int BatteryLifeTime, BatteryFullLifeTime;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetSystemPowerStatus(out PowerStatus status);
+
+    [DllImport("ntdll.dll")]
+    public static extern unsafe int NtQuerySystemInformation(int infoClass, void* buffer, uint length, out uint returned);
+
+    [DllImport("dnsapi.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DnsFlushResolverCache();
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RecycleBinInfo
+    {
+        public int Size;
+        public long Bytes;
+        public long Items;
+    }
+
+    [DllImport("shell32.dll", EntryPoint = "SHQueryRecycleBinW", CharSet = CharSet.Unicode)]
+    public static extern int SHQueryRecycleBin(string? root, ref RecycleBinInfo info);
+
+    [DllImport("shell32.dll", EntryPoint = "SHEmptyRecycleBinW", CharSet = CharSet.Unicode)]
+    public static extern int SHEmptyRecycleBin(nint window, string? root, uint flags);
+
+    /// <summary>
+    /// Leading part of SYSTEM_PROCESS_INFORMATION. The layout is identical on x64 and ARM64,
+    /// the only architectures the product is built for.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ProcessInformation
+    {
+        public uint NextEntryOffset;
+        public uint NumberOfThreads;
+        public long WorkingSetPrivateSize;
+        public uint HardFaultCount;
+        public uint NumberOfThreadsHighWatermark;
+        public ulong CycleTime;
+        public long CreateTime;
+        public long UserTime;
+        public long KernelTime;
+        public ushort ImageNameLength;
+        public ushort ImageNameMaximumLength;
+        public nint ImageNameBuffer;
+        public int BasePriority;
+        public nint UniqueProcessId;
+        public nint InheritedFromUniqueProcessId;
+        public uint HandleCount;
+        public uint SessionId;
+        public nuint UniqueProcessKey;
+        public nuint PeakVirtualSize;
+        public nuint VirtualSize;
+        public uint PageFaultCount;
+        public nuint PeakWorkingSetSize;
+        public nuint WorkingSetSize;
+        public nuint QuotaPeakPagedPoolUsage;
+        public nuint QuotaPagedPoolUsage;
+        public nuint QuotaPeakNonPagedPoolUsage;
+        public nuint QuotaNonPagedPoolUsage;
+        public nuint PagefileUsage;
+        public nuint PeakPagefileUsage;
+        public nuint PrivatePageCount;
+        public long ReadOperationCount;
+        public long WriteOperationCount;
+        public long OtherOperationCount;
+        public long ReadTransferCount;
+        public long WriteTransferCount;
+        public long OtherTransferCount;
+    }
+}

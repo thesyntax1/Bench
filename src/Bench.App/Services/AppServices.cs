@@ -1,0 +1,69 @@
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using Bench.Core.Actions;
+using Bench.Core.Data;
+using Bench.Core.Events;
+using Bench.Core.Machine;
+using Bench.Core.Network;
+using Bench.Core.Processes;
+using Bench.Core.Startup;
+using Bench.Platform;
+
+namespace Bench.App.Services;
+
+/// <summary>Composition root. The object graph is small and fixed, so it is wired by hand.</summary>
+public sealed class AppServices : IDisposable
+{
+    public AppServices(
+        string dataFolder, ISystemProbe system, IProcessProbe processes, IStartupStore startup, IEventSource events,
+        INetworkProbe network, IRecycleBin recycleBin, IReadOnlyList<CleanupTarget> cleanupTargets)
+    {
+        DataFolder = dataFolder;
+        var database = new BenchDatabase(Path.Combine(dataFolder, "bench.db"));
+        System = system;
+        Processes = processes;
+        Startup = startup;
+        Network = network;
+        RecycleBin = recycleBin;
+        Metrics = new MetricStore(database);
+        Settings = new AppSettings(new SettingsStore(database));
+        Journal = new ActionJournal(database);
+        Cleanup = new CleanupService(database, Journal, Path.Combine(dataFolder, "Quarantine"), cleanupTargets);
+        Monitor = new MonitorService(system, processes, Metrics);
+        Diagnostics = new DiagnosticsService(system, startup, events, new BootStore(database), Monitor);
+    }
+
+    public static string DefaultDataFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bench");
+
+    public static string Version { get; } =
+        typeof(AppServices).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
+
+    public string DataFolder { get; }
+    public ISystemProbe System { get; }
+    public IProcessProbe Processes { get; }
+    public IStartupStore Startup { get; }
+    public INetworkProbe Network { get; }
+    public IRecycleBin RecycleBin { get; }
+    public MetricStore Metrics { get; }
+    public AppSettings Settings { get; }
+    public ActionJournal Journal { get; }
+    public CleanupService Cleanup { get; }
+    public MonitorService Monitor { get; }
+    public DiagnosticsService Diagnostics { get; }
+
+    public static AppServices CreateDefault() => new(DefaultDataFolder, new SystemProbe(), new ProcessProbe(), new StartupStore(),
+        new EventSource(), new NetworkProbe(), new RecycleBin(), CleanupService.DefaultTargets());
+
+    public void Dispose() => Monitor.Dispose();
+
+    public static void ShowInExplorer(string path)
+    {
+        // Explorer parses /select itself and needs the quotes around the path only.
+        var arguments = File.Exists(path) || Directory.Exists(path) ? $"/select,\"{path}\"" : $"\"{Path.GetDirectoryName(path)}\"";
+        Process.Start(new ProcessStartInfo("explorer.exe", arguments) { UseShellExecute = true })?.Dispose();
+    }
+
+    public static void Open(string fileOrFolder) =>
+        Process.Start(new ProcessStartInfo(fileOrFolder) { UseShellExecute = true })?.Dispose();
+}

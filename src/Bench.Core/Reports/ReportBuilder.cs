@@ -1,0 +1,180 @@
+using System.Net;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using Bench.Core.Actions;
+using Bench.Core.Diagnostics;
+using Bench.Core.Events;
+using Bench.Core.Localization;
+using Bench.Core.Machine;
+using Bench.Core.Processes;
+using Bench.Core.Startup;
+
+namespace Bench.Core.Reports;
+
+public sealed record ReportData
+{
+    public required DateTimeOffset Created { get; init; }
+    public required string AppVersion { get; init; }
+    public required SystemInfo System { get; init; }
+    public SystemSample? Sample { get; init; }
+    public IReadOnlyList<VolumeInfo> Volumes { get; init; } = [];
+    public HardwareSnapshot Hardware { get; init; } = HardwareSnapshot.Unavailable;
+    public IReadOnlyList<Finding> Findings { get; init; } = [];
+    public IReadOnlyList<ProcessGroup> TopProcesses { get; init; } = [];
+    public IReadOnlyList<StartupItem> Startup { get; init; } = [];
+    public IReadOnlyList<Incident>? Incidents { get; init; }
+    public IReadOnlyList<ActionRecord> Actions { get; init; } = [];
+}
+
+/// <summary>Writes the report as one self-contained HTML file or as JSON. No scripts, no remote resources.</summary>
+public static class ReportBuilder
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static string ToJson(ReportData data, bool hideIdentity) => Redact(JsonSerializer.Serialize(new
+    {
+        data.Created,
+        data.AppVersion,
+        data.System,
+        data.Sample,
+        data.Volumes,
+        data.Hardware,
+        data.Findings,
+        TopProcesses = data.TopProcesses.Select(p => new { p.Name, Processes = p.Processes.Count, p.CpuPercent, p.MemoryBytes, p.IoBytesPerSecond }),
+        Startup = data.Startup.Select(s => new { s.Entry.DisplayName, s.Entry.Source, s.Entry.Command, s.Entry.IsEnabled, Impact = s.Impact.Level, s.Impact.Evidence }),
+        data.Incidents,
+        Actions = data.Actions.Select(a => new { a.Created, a.Kind, a.Title, a.State, a.Bytes }),
+    }, JsonOptions), data, hideIdentity, JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode);
+
+    public static string ToHtml(ReportData d, bool hideIdentity)
+    {
+        var b = new StringBuilder(16 * 1024);
+        b.Append($"<!doctype html><html lang=\"{Loc.Language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{E(Loc.T("report.title"))}</title><style>{Css}</style></head><body><main>");
+        b.Append($"<header><h1>{E(Loc.T("report.title"))}</h1><p>{E(d.System.MachineName)} · {E(Format.DateTime(d.Created))}</p></header>");
+
+        Section(b, "report.findings");
+        if (d.Findings.Count == 0) b.Append($"<p>{E(Loc.T("overview.clear"))}</p>");
+        foreach (var f in d.Findings)
+        {
+            b.Append($"<article class=\"{f.Severity.ToString().ToLowerInvariant()}\"><h3>{E(f.Title)}</h3><p>{E(f.Why)}</p><p><b>{E(Loc.T("finding.suggestion"))}</b> {E(f.Suggestion)}</p>");
+            Pairs(b, f.Evidence);
+            b.Append("</article>");
+        }
+
+        Section(b, "report.system");
+        var system = new List<KeyValuePair<string, string>>
+        {
+            new("Windows", $"{d.System.OsName} ({d.System.OsBuild})"),
+            new(Loc.T("health.cpu"), $"{d.System.CpuName} · {Loc.T("health.cores", d.System.LogicalCores)}"),
+            new(Loc.T("health.memory"), Format.Bytes(d.System.MemoryTotal)),
+            new(Loc.T("health.uptime"), Format.Duration(d.Created - d.System.BootTime)),
+        };
+        if (d.Sample is { } s)
+        {
+            system.Add(new(Loc.T("report.cpunow"), Format.Percent(s.CpuPercent)));
+            system.Add(new(Loc.T("report.memorynow"), $"{Format.Bytes(s.MemoryUsed)} ({Format.Percent(s.MemoryPercent)})"));
+        }
+
+        Pairs(b, system);
+
+        Section(b, "report.disks");
+        Table(b, ["report.col.volume", "report.col.capacity", "report.col.free"],
+            d.Volumes.Select(v => new[] { $"{v.Root} {v.Label}".Trim(), Format.Bytes(v.TotalBytes), $"{Format.Bytes(v.FreeBytes)} ({Format.Percent(v.FreePercent)})" }));
+        if (d.Hardware.Disks is { Count: > 0 } disks)
+            Table(b, ["report.col.disk", "report.col.type", "report.col.health"],
+                disks.Select(p => new[] { p.Name, Loc.T("disk.media." + p.Media), Loc.T("disk.health." + p.Health) }));
+        else
+            b.Append($"<p class=\"muted\">{E(Loc.T("health.disks.unavailable"))}</p>");
+
+        Section(b, "report.processes");
+        Table(b, ["report.col.app", "report.col.cpu", "report.col.memory", "report.col.count"],
+            d.TopProcesses.Select(p => new[] { p.Name, Format.Percent(p.CpuPercent, 1), Format.Bytes(p.MemoryBytes), Format.Count(p.Processes.Count) }));
+
+        Section(b, "report.startup");
+        Table(b, ["report.col.app", "report.col.state", "report.col.impact", "report.col.evidence"],
+            d.Startup.Select(i => new[] { i.Entry.DisplayName, Loc.T(i.Entry.IsEnabled ? "startup.enabled" : "startup.disabled"), Loc.T("impact." + i.Impact.Level), i.Impact.Evidence }));
+
+        Section(b, "report.events");
+        if (d.Incidents is null) b.Append($"<p class=\"muted\">{E(Loc.T("events.unavailable"))}</p>");
+        else if (d.Incidents.Count == 0) b.Append($"<p>{E(Loc.T("events.none"))}</p>");
+        else
+            Table(b, ["report.col.time", "report.col.event", "report.col.explanation"],
+                d.Incidents.Take(100).Select(i => new[] { Format.DateTime(i.Time), i.Title, i.Explanation }));
+
+        if (d.Actions.Count > 0)
+        {
+            Section(b, "report.actions");
+            Table(b, ["report.col.time", "report.col.action", "report.col.state"],
+                d.Actions.Take(50).Select(a => new[] { Format.DateTime(a.Created), a.Title, Loc.T("action.state." + a.State) }));
+        }
+
+        b.Append($"<footer>{E(Loc.T("report.footer", d.AppVersion))}</footer></main></body></html>");
+        return Redact(b.ToString(), d, hideIdentity, WebUtility.HtmlEncode);
+    }
+
+    /// <summary>
+    /// Masks the PC name and the account folder in paths. Names are only replaced as whole words or path
+    /// segments; a plain text replacement would damage ordinary words when the user name is short.
+    /// </summary>
+    private static string Redact(string text, ReportData data, bool hide, Func<string, string?> encode)
+    {
+        if (!hide) return text;
+        text = UserFolder.Replace(text, "$1user");
+        return encode(data.System.MachineName) is { Length: > 0 } name
+            ? Regex.Replace(text, $@"(?<!\w){Regex.Escape(name)}(?!\w)", "PC", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            : text;
+    }
+
+    // Matches both plain and JSON-escaped separators.
+    private static readonly Regex UserFolder = new(@"(\\{1,2}Users\\{1,2})[^\\/<""]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static string E(string text) => WebUtility.HtmlEncode(text);
+
+    private static void Section(StringBuilder b, string key) => b.Append($"<h2>{E(Loc.T(key))}</h2>");
+
+    private static void Pairs(StringBuilder b, IEnumerable<KeyValuePair<string, string>> pairs)
+    {
+        b.Append("<dl>");
+        foreach (var (key, value) in pairs) b.Append($"<dt>{E(key)}</dt><dd>{E(value)}</dd>");
+        b.Append("</dl>");
+    }
+
+    private static void Table(StringBuilder b, string[] headers, IEnumerable<string[]> rows)
+    {
+        b.Append("<table><thead><tr>");
+        foreach (var h in headers) b.Append($"<th>{E(Loc.T(h))}</th>");
+        b.Append("</tr></thead><tbody>");
+        foreach (var row in rows)
+        {
+            b.Append("<tr>");
+            foreach (var cell in row) b.Append($"<td>{E(cell)}</td>");
+            b.Append("</tr>");
+        }
+
+        b.Append("</tbody></table>");
+    }
+
+    private const string Css = """
+        :root{color-scheme:light dark;--fg:#1b1f23;--mut:#5f6b76;--line:#dfe3e8;--bg:#fff}
+        @media(prefers-color-scheme:dark){:root{--fg:#e6e9ec;--mut:#9aa5b1;--line:#30363d;--bg:#16191d}}
+        body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 "Segoe UI",system-ui,sans-serif}
+        main{max-width:920px;margin:0 auto;padding:40px 24px}
+        h1{font-size:26px;margin:0}h2{font-size:17px;margin:36px 0 10px}h3{font-size:15px;margin:0 0 4px}
+        header p,footer,.muted{color:var(--mut)}
+        article{border-left:3px solid #4a7d8c;padding:4px 0 4px 14px;margin:0 0 18px}article p{margin:4px 0}
+        article.attention{border-color:#c98a1b}article.critical{border-color:#c5483d}
+        dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 20px;margin:8px 0}dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}
+        table{width:100%;border-collapse:collapse;margin:8px 0 16px}th{text-align:left;color:var(--mut);font-weight:600}
+        th,td{padding:7px 12px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+        footer{margin-top:40px;border-top:1px solid var(--line);padding-top:14px}
+        @media print{main{padding:0}}
+        """;
+}

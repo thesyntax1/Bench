@@ -1,0 +1,98 @@
+using Bench.Core.Data;
+using Bench.Core.Diagnostics;
+using Bench.Core.Events;
+using Bench.Core.Machine;
+using Bench.Core.Processes;
+using Bench.Core.Startup;
+
+namespace Bench.App.Services;
+
+/// <summary>Slow facts gathered once per refresh. Live figures come from <see cref="MonitorService"/>.</summary>
+public sealed record MachineFacts(
+    SystemInfo System,
+    IReadOnlyList<VolumeInfo> Volumes,
+    HardwareSnapshot Hardware,
+    IReadOnlyList<StartupEntry> Startup,
+    BootPerformance Performance,
+    IReadOnlyList<BootRecord> Boots,
+    IReadOnlyList<Incident>? Incidents,
+    DateTimeOffset Taken);
+
+public sealed class DiagnosticsService(
+    ISystemProbe system, IStartupStore startup, IEventSource events, BootStore boots, MonitorService monitor)
+{
+    public static readonly TimeSpan IncidentWindow = TimeSpan.FromDays(30);
+    private static readonly TimeSpan FirstReadingLimit = TimeSpan.FromSeconds(5);
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public MachineFacts? Facts { get; private set; }
+
+    /// <summary>Raised on the calling thread's context after a refresh.</summary>
+    public event Action? Refreshed;
+
+    public async Task RefreshAsync()
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            Facts = await Task.Run(Gather);
+            // Without a reading the rules would report apps as unmeasured that are plainly running.
+            await Task.WhenAny(monitor.FirstReading, Task.Delay(FirstReadingLimit));
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        Refreshed?.Invoke();
+    }
+
+    public IReadOnlyList<StartupItem> StartupItems() => Facts is { } facts
+        ? StartupImpactAnalyzer.Analyze(facts.Startup, monitor.Groups(), facts.Performance.Delays)
+        : [];
+
+    public IReadOnlyList<ProcessInsight> Explain(ProcessGroup group) =>
+        ProcessInsights.Explain(group, monitor.History(group.Name), monitor.Samples().LastOrDefault()?.MemoryTotal ?? 0);
+
+    public IReadOnlyList<Finding> Evaluate()
+    {
+        if (Facts is not { } facts) return [];
+        return DiagnosticEngine.Evaluate(new DiagnosticInput
+        {
+            Now = DateTimeOffset.Now,
+            System = facts.System,
+            RecentSamples = monitor.Samples(),
+            Volumes = facts.Volumes,
+            Hardware = facts.Hardware,
+            Startup = StartupItems(),
+            Boots = facts.Boots,
+            Incidents = facts.Incidents,
+            Processes = monitor.Groups().Select(g => (g, Explain(g))).ToList(),
+        });
+    }
+
+    private MachineFacts Gather()
+    {
+        // One unreadable source must not hide the others, so each is read on its own.
+        var performance = Try(events.ReadBootPerformance, BootPerformance.Unavailable);
+        if (performance.Boots is { Count: > 0 } recorded) boots.Merge(recorded);
+        return new MachineFacts(system.GetSystemInfo(), Try(system.GetVolumes, []), Try(system.GetHardware, HardwareSnapshot.Unavailable),
+            Try(startup.Read, []), performance, boots.Read(), Try<IReadOnlyList<Incident>?>(ReadIncidents, null), DateTimeOffset.Now);
+    }
+
+    private static T Try<T>(Func<T> read, T unavailable)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("A source could not be read", ex);
+            return unavailable;
+        }
+    }
+
+    private IReadOnlyList<Incident> ReadIncidents() =>
+        IncidentClassifier.Classify(events.ReadIncidentEvents(DateTimeOffset.Now - IncidentWindow));
+}

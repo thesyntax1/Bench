@@ -1,0 +1,211 @@
+using Bench.Core.Events;
+using Bench.Core.Localization;
+using Bench.Core.Machine;
+using Bench.Core.Processes;
+using Bench.Core.Startup;
+
+namespace Bench.Core.Diagnostics;
+
+/// <summary>Everything the engine may look at. Null means "not measured" and never produces a finding.</summary>
+public sealed record DiagnosticInput
+{
+    public required DateTimeOffset Now { get; init; }
+    public SystemInfo? System { get; init; }
+    public IReadOnlyList<SystemSample> RecentSamples { get; init; } = [];
+    public IReadOnlyList<VolumeInfo> Volumes { get; init; } = [];
+    public HardwareSnapshot Hardware { get; init; } = HardwareSnapshot.Unavailable;
+    public IReadOnlyList<StartupItem>? Startup { get; init; }
+    public IReadOnlyList<BootRecord> Boots { get; init; } = [];
+    public IReadOnlyList<Incident>? Incidents { get; init; }
+    public IReadOnlyList<(ProcessGroup Group, IReadOnlyList<ProcessInsight> Insights)> Processes { get; init; } = [];
+}
+
+/// <summary>
+/// Fixed, documented rules (docs/diagnostics.md). There is deliberately no overall score: a single number
+/// would hide which measurement it came from.
+/// </summary>
+public static class DiagnosticEngine
+{
+    private const long Gigabyte = 1L << 30;
+
+    public static IReadOnlyList<Finding> Evaluate(DiagnosticInput input)
+    {
+        var findings = new List<Finding>();
+        DiskSpace(input, findings);
+        DiskHealthState(input, findings);
+        Memory(input, findings);
+        Temperature(input, findings);
+        BatteryWear(input, findings);
+        Crashes(input, findings);
+        StartupLoad(input, findings);
+        BootTrend(input, findings);
+        BusyProcesses(input, findings);
+        Uptime(input, findings);
+        return findings.OrderByDescending(f => f.Severity).ToList();
+    }
+
+    private static void DiskSpace(DiagnosticInput input, List<Finding> findings)
+    {
+        foreach (var v in input.Volumes)
+        {
+            // Both conditions must hold: 8% free of a 4 TB drive is plenty, 8% of 128 GB is not.
+            var critical = v.FreePercent < 5 && v.FreeBytes < 10 * Gigabyte;
+            var low = v.FreePercent < 12 && v.FreeBytes < 40 * Gigabyte;
+            if (!low) continue;
+            // Small non-system volumes (recovery media, USB sticks) are often full on purpose.
+            if (!v.IsSystem && v.TotalBytes < 32 * Gigabyte) continue;
+            findings.Add(new Finding("disk.space." + v.Root, critical ? FindingSeverity.Critical : FindingSeverity.Attention,
+                Loc.T("finding.space.title", v.Root.TrimEnd('\\', '/')),
+                Loc.T(v.IsSystem ? "finding.space.why.system" : "finding.space.why.data"), Loc.T("finding.space.do"),
+                Evidence(("evidence.free", $"{Format.Bytes(v.FreeBytes)} ({Format.Percent(v.FreePercent, 1)})"), ("evidence.capacity", Format.Bytes(v.TotalBytes))),
+                FindingTarget.Storage));
+        }
+    }
+
+    private static void DiskHealthState(DiagnosticInput input, List<Finding> findings)
+    {
+        foreach (var d in input.Hardware.Disks ?? [])
+        {
+            if (d.Health is DiskHealth.Warning or DiskHealth.Unhealthy)
+                findings.Add(new Finding("disk.health." + d.Name, FindingSeverity.Critical, Loc.T("finding.diskhealth.title", d.Name),
+                    Loc.T("finding.diskhealth.why"), Loc.T("finding.diskhealth.do"),
+                    Evidence(("evidence.diskstate", Loc.T("disk.health." + d.Health))), FindingTarget.Health));
+            else if (d.WearPercent >= 90)
+                findings.Add(new Finding("disk.wear." + d.Name, FindingSeverity.Attention, Loc.T("finding.wear.title", d.Name),
+                    Loc.T("finding.wear.why"), Loc.T("finding.diskhealth.do"),
+                    Evidence(("evidence.wear", Format.Percent(d.WearPercent.Value))), FindingTarget.Health));
+        }
+    }
+
+    private static void Memory(DiagnosticInput input, List<Finding> findings)
+    {
+        if (!Sustained(input.RecentSamples, TimeSpan.FromMinutes(1), out var samples)) return;
+        var physical = samples.Average(s => s.MemoryPercent);
+        var commit = samples.Average(s => s.CommitPercent);
+        if (physical < 90 && commit < 90) return;
+        var top = input.Processes.OrderByDescending(p => p.Group.MemoryBytes).FirstOrDefault().Group;
+        findings.Add(new Finding("memory.pressure", commit >= 95 ? FindingSeverity.Critical : FindingSeverity.Attention,
+            Loc.T("finding.memory.title"), Loc.T("finding.memory.why"), Loc.T("finding.memory.do"),
+            Evidence(("evidence.memory", Format.Percent(physical)), ("evidence.commit", Format.Percent(commit)),
+                ("evidence.topmemory", top is null ? "" : $"{top.Name} · {Format.Bytes(top.MemoryBytes)}")),
+            FindingTarget.Processes));
+    }
+
+    private static void Temperature(DiagnosticInput input, List<Finding> findings)
+    {
+        var hottest = input.Hardware.ThermalZones?.MaxBy(z => z.Celsius);
+        if (hottest is not { Celsius: >= 95 }) return;
+        findings.Add(new Finding("thermal", FindingSeverity.Attention, Loc.T("finding.thermal.title"),
+            Loc.T("finding.thermal.why"), Loc.T("finding.thermal.do"),
+            Evidence(("evidence.temperature", $"{hottest.Celsius.ToString("0", Loc.Culture)} °C ({hottest.Name})")), FindingTarget.Health));
+    }
+
+    private static void BatteryWear(DiagnosticInput input, List<Finding> findings)
+    {
+        if (input.Hardware.Battery?.CapacityPercentOfDesign is not (> 0 and < 60 and var capacity)) return;
+        findings.Add(new Finding("battery", FindingSeverity.Info, Loc.T("finding.battery.title"), Loc.T("finding.battery.why"),
+            Loc.T("finding.battery.do"), Evidence(("evidence.battery", Format.Percent(capacity))), FindingTarget.Health));
+    }
+
+    private static void Crashes(DiagnosticInput input, List<Finding> findings)
+    {
+        if (input.Incidents is not { } incidents) return;
+        var week = incidents.Where(i => input.Now - i.Time <= TimeSpan.FromDays(7)).ToList();
+        var month = incidents.Where(i => input.Now - i.Time <= TimeSpan.FromDays(30)).ToList();
+
+        foreach (var app in week.Where(i => i.Kind is IncidentKind.AppCrash or IncidentKind.AppHang).GroupBy(i => i.Subject, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() >= 3))
+            findings.Add(new Finding("crash." + app.Key.ToLowerInvariant(), FindingSeverity.Attention, Loc.T("finding.crash.title", app.Key, app.Count()),
+                Loc.T("finding.crash.why"), Loc.T("finding.crash.do"),
+                Evidence(("evidence.last", Format.DateTime(app.Max(i => i.Time))), ("evidence.reason", app.MaxBy(i => i.Time)!.Explanation)), FindingTarget.Events));
+
+        var bsod = month.Where(i => i.Kind == IncidentKind.BlueScreen).ToList();
+        if (bsod.Count > 0)
+            findings.Add(new Finding("bsod", bsod.Count > 1 ? FindingSeverity.Critical : FindingSeverity.Attention, Loc.T("finding.bsod.title", bsod.Count),
+                bsod.MaxBy(i => i.Time)!.Explanation, Loc.T("finding.bsod.do"),
+                Evidence(("evidence.last", Format.DateTime(bsod.Max(i => i.Time))), ("evidence.stopcode", bsod.MaxBy(i => i.Time)!.Subject)), FindingTarget.Events));
+
+        var shutdowns = month.Where(i => i.Kind == IncidentKind.UnexpectedShutdown).ToList();
+        if (shutdowns.Count >= 2)
+            findings.Add(new Finding("shutdown", FindingSeverity.Attention, Loc.T("finding.shutdown.title", shutdowns.Count),
+                Loc.T("finding.shutdown.why"), Loc.T("finding.shutdown.do"),
+                Evidence(("evidence.last", Format.DateTime(shutdowns.Max(i => i.Time)))), FindingTarget.Events));
+
+        AddHardware(month, IncidentKind.HardwareError, "hardware", findings);
+        AddHardware(month, IncidentKind.DiskError, "diskerror", findings);
+    }
+
+    private static void AddHardware(List<Incident> month, IncidentKind kind, string key, List<Finding> findings)
+    {
+        var items = month.Where(i => i.Kind == kind).ToList();
+        if (items.Count == 0) return;
+        findings.Add(new Finding(key, items.Any(i => i.Severity == IncidentSeverity.Critical) ? FindingSeverity.Critical : FindingSeverity.Attention,
+            Loc.T($"finding.{key}.title"), Loc.T($"finding.{key}.why"), Loc.T($"finding.{key}.do"),
+            Evidence(("evidence.count30", Format.Count(items.Count)), ("evidence.last", Format.DateTime(items.Max(i => i.Time)))), FindingTarget.Events));
+    }
+
+    private static void StartupLoad(DiagnosticInput input, List<Finding> findings)
+    {
+        if (input.Startup is not { } startup) return;
+        var enabled = startup.Where(s => s.Entry.IsEnabled && s.Entry.TargetExists).ToList();
+        var heavy = enabled.Where(s => s.Impact.Level == ImpactLevel.High).ToList();
+        if (heavy.Count == 0) return;
+        findings.Add(new Finding("startup", heavy.Count >= 3 ? FindingSeverity.Attention : FindingSeverity.Info,
+            Loc.T("finding.startup.title", enabled.Count, heavy.Count), Loc.T("finding.startup.why"), Loc.T("finding.startup.do"),
+            heavy.Take(4).Select(s => new KeyValuePair<string, string>(s.Entry.DisplayName, s.Impact.Evidence)).ToList(), FindingTarget.Startup));
+    }
+
+    private static void BootTrend(DiagnosticInput input, List<Finding> findings)
+    {
+        var boots = input.Boots.OrderByDescending(b => b.Time).ToList();
+        if (boots.Count < 6) return;
+        // Medians, because one Windows Update restart would dominate an average.
+        var recent = Median(boots.Take(3).Select(b => b.TotalMs));
+        var earlier = Median(boots.Skip(3).Take(10).Select(b => b.TotalMs));
+        if (recent < earlier * 1.3 || recent - earlier < 5000) return;
+        findings.Add(new Finding("boot.trend", FindingSeverity.Attention, Loc.T("finding.boot.title"), Loc.T("finding.boot.why"), Loc.T("finding.boot.do"),
+            Evidence(("evidence.boot.recent", Format.Milliseconds(recent)), ("evidence.boot.earlier", Format.Milliseconds(earlier))), FindingTarget.Startup));
+    }
+
+    private static void BusyProcesses(DiagnosticInput input, List<Finding> findings)
+    {
+        foreach (var (group, insights) in input.Processes)
+        {
+            if (insights.FirstOrDefault(i => i.Kind == InsightKind.MemoryGrowth) is { } growth)
+                findings.Add(new Finding("proc.growth." + group.Name, FindingSeverity.Attention, Loc.T("finding.growth.title", group.Name),
+                    growth.Text, Loc.T("finding.growth.do"), Evidence(("evidence.memorynow", Format.Bytes(group.MemoryBytes))), FindingTarget.Processes));
+            if (insights.FirstOrDefault(i => i.Kind == InsightKind.Cpu) is { } cpu)
+                findings.Add(new Finding("proc.cpu." + group.Name, FindingSeverity.Info, Loc.T("finding.cpu.title", group.Name),
+                    cpu.Text, Loc.T("finding.cpu.do"), Evidence(("evidence.cpunow", Format.Percent(group.CpuPercent, 1))), FindingTarget.Processes));
+        }
+    }
+
+    private static void Uptime(DiagnosticInput input, List<Finding> findings)
+    {
+        if (input.System is not { } system) return;
+        var uptime = input.Now - system.BootTime;
+        if (uptime < TimeSpan.FromDays(14)) return;
+        findings.Add(new Finding("uptime", FindingSeverity.Info, Loc.T("finding.uptime.title", (int)uptime.TotalDays),
+            Loc.T("finding.uptime.why"), Loc.T("finding.uptime.do"),
+            Evidence(("evidence.boottime", Format.DateTime(system.BootTime))), FindingTarget.None));
+    }
+
+    /// <summary>True only when the samples cover the whole period, so a momentary peak is never reported.</summary>
+    private static bool Sustained(IReadOnlyList<SystemSample> samples, TimeSpan period, out List<SystemSample> window)
+    {
+        window = [];
+        if (samples.Count < 5) return false;
+        var end = samples[^1].Time;
+        window = samples.Where(s => end - s.Time <= period).ToList();
+        return end - samples[0].Time >= period - TimeSpan.FromSeconds(5);
+    }
+
+    private static double Median(IEnumerable<double> values)
+    {
+        var sorted = values.Order().ToList();
+        var mid = sorted.Count / 2;
+        return sorted.Count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    private static List<KeyValuePair<string, string>> Evidence(params (string Key, string Value)[] items) =>
+        items.Where(i => i.Value.Length > 0).Select(i => new KeyValuePair<string, string>(Loc.T(i.Key), i.Value)).ToList();
+}

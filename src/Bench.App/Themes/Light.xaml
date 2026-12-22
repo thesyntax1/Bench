@@ -1,0 +1,34 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="Bg" Color="#F4F6F6" />
+  <SolidColorBrush x:Key="Panel" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="Line" Color="#DFE4E5" />
+  <SolidColorBrush x:Key="Line.Strong" Color="#B6C0C2" />
+  <SolidColorBrush x:Key="Text" Color="#1A2224" />
+  <SolidColorBrush x:Key="Muted" Color="#5A6769" />
+  <SolidColorBrush x:Key="Accent" Color="#0E6B70" />
+  <SolidColorBrush x:Key="Accent.Hover" Color="#0A565A" />
+  <SolidColorBrush x:Key="Accent.Text" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="Accent.Soft" Color="#DCECEC" />
+  <SolidColorBrush x:Key="Hover" Color="#E9EDEE" />
+  <SolidColorBrush x:Key="Pressed" Color="#DDE3E4" />
+  <SolidColorBrush x:Key="Good" Color="#2C7A4B" />
+  <SolidColorBrush x:Key="Warn" Color="#A86400" />
+  <SolidColorBrush x:Key="Bad" Color="#B3372C" />
+  <SolidColorBrush x:Key="Bad.Hover" Color="#942B22" />
+  <SolidColorBrush x:Key="Warn.Soft" Color="#FBF0DC" />
+  <SolidColorBrush x:Key="Bad.Soft" Color="#FAE6E3" />
+  <SolidColorBrush x:Key="Scrim" Color="#80101819" />
+  <SolidColorBrush x:Key="Chart.1" Color="#0E6B70" />
+  <SolidColorBrush x:Key="Chart.1.Fill" Color="#1F0E6B70" />
+  <SolidColorBrush x:Key="Chart.2" Color="#B5651D" />
+  <SolidColorBrush x:Key="Tile.0" Color="#0E6B70" />
+  <SolidColorBrush x:Key="Tile.1" Color="#3F6E9C" />
+  <SolidColorBrush x:Key="Tile.2" Color="#7A5C86" />
+  <SolidColorBrush x:Key="Tile.3" Color="#9A5B3C" />
+  <SolidColorBrush x:Key="Tile.4" Color="#5B7445" />
+  <SolidColorBrush x:Key="Tile.5" Color="#4C6470" />
+  <SolidColorBrush x:Key="Tile.Other" Color="#7C888B" />
+  <SolidColorBrush x:Key="Tile.Text" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="Tile.Hover" Color="#30FFFFFF" />
+</ResourceDictionary>

@@ -1,0 +1,89 @@
+<UserControl x:Class="Bench.App.Views.EventsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i="clr-namespace:Bench.App.Infrastructure"
+             xmlns:c="clr-namespace:Bench.App.Controls">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel MaxWidth="1040" Margin="36,30,36,36">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.all}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=all}" />
+          <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.apps}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=apps}" />
+          <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.system}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=system}" />
+        </StackPanel>
+        <StackPanel>
+          <TextBlock Text="{i:T nav.events}" Style="{StaticResource PageTitle}" />
+          <TextBlock Text="{Binding Summary}" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+        </StackPanel>
+      </DockPanel>
+
+      <Border Style="{StaticResource Card}" Margin="0,18,0,0" Visibility="{Binding Bars, Converter={StaticResource VisibleWhen}}">
+        <StackPanel>
+          <ItemsControl ItemsSource="{Binding Bars}" Height="60" Focusable="False">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="Transparent" ToolTip="{Binding Tooltip}">
+                  <Rectangle x:Name="Bar" Height="{Binding Height}" VerticalAlignment="Bottom" Margin="2,0" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Line.Strong}" />
+                </Border>
+                <DataTemplate.Triggers><DataTrigger Binding="{Binding HasMajor}" Value="True"><Setter TargetName="Bar" Property="Fill" Value="{DynamicResource Bad}" /></DataTrigger></DataTemplate.Triggers>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <DockPanel Margin="2,8,2,0">
+            <TextBlock DockPanel.Dock="Right" Text="{i:T events.today}" Style="{StaticResource MutedText}" FontSize="12" />
+            <TextBlock Text="{Binding RangeStart}" Style="{StaticResource MutedText}" FontSize="12" />
+          </DockPanel>
+          <StackPanel Orientation="Horizontal" Margin="2,8,0,0">
+            <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{DynamicResource Line.Strong}" Margin="0,0,6,0" />
+            <TextBlock Text="{i:T events.legend.minor}" Style="{StaticResource MutedText}" FontSize="12" />
+            <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{DynamicResource Bad}" Margin="18,0,6,0" />
+            <TextBlock Text="{i:T events.legend.major}" Style="{StaticResource MutedText}" FontSize="12" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="{Binding Note}" Style="{StaticResource Body}" Margin="0,20,0,0" Visibility="{Binding Note, Converter={StaticResource VisibleWhen}}" />
+
+      <ItemsControl ItemsSource="{Binding Days}" Focusable="False" Margin="0,10,0,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <StackPanel Margin="0,18,0,0">
+              <TextBlock Text="{Binding Day}" Style="{StaticResource SectionTitle}" Margin="0,0,0,4" />
+              <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Style="{StaticResource Rule}" Padding="0,11">
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Time}" Style="{StaticResource MutedText}" Typography.NumeralAlignment="Tabular" />
+                        <StackPanel Grid.Column="1" Margin="0,0,20,0">
+                          <TextBlock Text="{Binding Title}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding Explanation}" Style="{StaticResource Body}" />
+                          <ItemsControl ItemsSource="{Binding Details}" Focusable="False" Margin="0,3,0,0">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate><TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="0,0,16,0"><Run Text="{Binding Key, Mode=OneWay}" />: <Run Text="{Binding Value, Mode=OneWay}" /></TextBlock></DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                        <TextBlock x:Name="Kind" Grid.Column="2" Text="{Binding KindLabel}" Foreground="{DynamicResource Muted}" FontSize="12" />
+                      </Grid>
+                    </Border>
+                    <DataTemplate.Triggers>
+                      <DataTrigger Binding="{Binding Severity}" Value="Critical">
+                        <Setter TargetName="Kind" Property="Foreground" Value="{DynamicResource Bad}" />
+                        <Setter TargetName="Kind" Property="FontWeight" Value="SemiBold" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Severity}" Value="Major"><Setter TargetName="Kind" Property="Foreground" Value="{DynamicResource Bad}" /></DataTrigger>
+                    </DataTemplate.Triggers>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

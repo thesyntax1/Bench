@@ -1,0 +1,42 @@
+<UserControl x:Class="Bench.App.Views.NetworkView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i="clr-namespace:Bench.App.Infrastructure"
+             xmlns:c="clr-namespace:Bench.App.Controls">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel MaxWidth="1040" Margin="36,30,36,36">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="{i:T net.run}" Command="{Binding Run}" Style="{StaticResource PrimaryButton}" />
+        <TextBlock Text="{i:T nav.network}" Style="{StaticResource PageTitle}" />
+      </DockPanel>
+      <TextBlock Text="{i:T net.intro}" Style="{StaticResource MutedText}" MaxWidth="680" HorizontalAlignment="Left" Margin="0,8,0,0" />
+      <TextBlock Text="{Binding Progress}" Style="{StaticResource Body}" Margin="0,18,0,0" Visibility="{Binding Run.IsRunning, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+
+      <StackPanel Margin="0,26,0,0" Visibility="{Binding Result, Converter={StaticResource VisibleWhen}}">
+        <TextBlock Text="{Binding Result.Headline}" Style="{StaticResource SectionTitle}" FontSize="18" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Text="{Binding Result.Explanation}" Style="{StaticResource Body}" Margin="0,6,0,0" MaxWidth="680" HorizontalAlignment="Left" />
+        <Button Content="{i:T net.flush}" Command="{Binding FlushDns}" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="{Binding Result.SuggestDnsFlush, FallbackValue=Collapsed, Converter={StaticResource VisibleWhen}}" />
+        <ItemsControl ItemsSource="{Binding Result.Steps}" Margin="0,22,0,0" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Style="{StaticResource Rule}" Padding="0,12">
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="26" /><ColumnDefinition Width="190" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                  <Ellipse x:Name="Dot" Width="10" Height="10" HorizontalAlignment="Left" Margin="1,5,0,0" VerticalAlignment="Top" Fill="{DynamicResource Good}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Title}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="2" Text="{Binding Detail}" Style="{StaticResource Body}" />
+                </Grid>
+              </Border>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="Warning"><Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Warn}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Failed"><Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Bad}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Skipped"><Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Line.Strong}" /></DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{Binding TestedAt}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,12,0,0" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
