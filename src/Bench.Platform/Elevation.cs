@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO.Pipes;
 
 namespace Bench.Platform;
 
@@ -7,6 +8,7 @@ namespace Bench.Platform;
 internal static class Elevation
 {
     private const int UserCancelled = 1223;
+    private static readonly TimeSpan ConnectLimit = TimeSpan.FromSeconds(30);
 
     public static Process Start(params string[] arguments)
     {
@@ -20,5 +22,18 @@ internal static class Elevation
         {
             throw new OperationCanceledException("Elevation was declined.", ex);
         }
+    }
+
+    /// <summary>Waits until the helper has opened the pipe it was given.</summary>
+    public static async Task ConnectAsync(NamedPipeServerStream pipe, Process helper, CancellationToken cancel)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        limit.CancelAfter(ConnectLimit);
+        var connected = pipe.WaitForConnectionAsync(limit.Token);
+        // A helper that refuses its arguments ends without ever connecting.
+        await Task.WhenAny(connected, helper.WaitForExitAsync(limit.Token)).ConfigureAwait(false);
+        if (connected.IsCompletedSuccessfully) return;
+        cancel.ThrowIfCancellationRequested();
+        throw new InvalidOperationException(helper.HasExited ? $"The helper ended with code {helper.ExitCode}." : "The helper did not answer.");
     }
 }

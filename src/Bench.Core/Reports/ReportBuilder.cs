@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Bench.Core.Actions;
 using Bench.Core.Changes;
+using Bench.Core.Crashes;
 using Bench.Core.Diagnostics;
 using Bench.Core.Events;
 using Bench.Core.Freezes;
@@ -13,6 +14,7 @@ using Bench.Core.Localization;
 using Bench.Core.Machine;
 using Bench.Core.Performance;
 using Bench.Core.Processes;
+using Bench.Core.Security;
 using Bench.Core.Startup;
 
 namespace Bench.Core.Reports;
@@ -30,6 +32,8 @@ public sealed record ReportData
     public IReadOnlyList<StartupItem> Startup { get; init; } = [];
     public IReadOnlyList<Incident>? Incidents { get; init; }
     public IReadOnlyList<SystemChange> Changes { get; init; } = [];
+    public IReadOnlyList<CrashDump> Dumps { get; init; } = [];
+    public IReadOnlyList<SecurityCheck> Security { get; init; } = [];
     public IReadOnlyList<FreezeRecord> Freezes { get; init; } = [];
     public IReadOnlyList<PerformanceResult> Performances { get; init; } = [];
     public IReadOnlyList<ActionRecord> Actions { get; init; } = [];
@@ -58,6 +62,9 @@ public static class ReportBuilder
         Startup = data.Startup.Select(s => new { s.Entry.DisplayName, s.Entry.Source, s.Entry.Command, s.Entry.IsEnabled, Impact = s.Impact.Level, s.Impact.Evidence }),
         data.Incidents,
         Changes = data.Changes.Select(c => new { c.Kind, c.Type, c.Name, c.OldVersion, c.NewVersion, c.When.From, c.When.To }),
+        Dumps = data.Dumps.Take(50).Select(d => new { d.Id, d.Time, Code = d.CodeName, d.Suspects }),
+        // Other people's account names are personal too, not only the name of the current user.
+        Security = data.Security.Select(c => new { c.Topic, c.Level, c.Status, c.Detail, Accounts = hideIdentity ? null : c.Accounts }),
         Freezes = data.Freezes.Take(50).Select(f => new { f.Time, f.Trigger, f.Seconds, Clues = f.Clues.Select(c => new { c.Cause, c.App, c.Value, c.Seconds, Text = c.Why }) }),
         Performances = data.Performances.Take(50),
         Actions = data.Actions.Select(a => new { a.Created, a.Kind, Title = a.Describe(), a.State, a.Bytes }),
@@ -103,6 +110,13 @@ public static class ReportBuilder
         else
             b.Append($"<p class=\"muted\">{E(Loc.T("health.disks.unavailable"))}</p>");
 
+        if (d.Security.Count > 0)
+        {
+            Section(b, "nav.security");
+            Table(b, ["report.col.setting", "report.col.state", "report.col.value"],
+                d.Security.Select(c => new[] { c.Name, c.Status, string.Join(" · ", new[] { c.Detail, hideIdentity ? "" : c.Accounts }.Where(t => t.Length > 0)) }));
+        }
+
         Section(b, "report.processes");
         Table(b, ["report.col.app", "report.col.cpu", "report.col.memory", "report.col.count"],
             d.TopProcesses.Select(p => new[] { p.Name, Format.Percent(p.CpuPercent, 1), Format.Bytes(p.MemoryBytes), Format.Count(p.Processes.Count) }));
@@ -117,6 +131,13 @@ public static class ReportBuilder
         else
             Table(b, ["report.col.time", "report.col.event", "report.col.explanation"],
                 d.Incidents.Take(100).Select(i => new[] { Format.DateTime(i.Time), i.Title, i.Explanation }));
+
+        if (d.Dumps.Count > 0)
+        {
+            Section(b, "report.dumps");
+            Table(b, ["report.col.time", "report.col.event", "report.col.driver", "report.col.explanation"],
+                d.Dumps.Take(50).Select(c => new[] { Format.DateTime(c.Time), c.CodeName, string.Join("; ", c.Suspects.Select(s => s.Describe())), c.Why }));
+        }
 
         if (d.Changes.Count > 0)
         {

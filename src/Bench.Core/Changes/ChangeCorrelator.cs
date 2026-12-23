@@ -30,7 +30,7 @@ public static class ChangeCorrelator
     private static bool CouldAffect(SystemChange change, Incident incident) => incident.Kind switch
     {
         IncidentKind.AppCrash or IncidentKind.AppHang => change.Kind == InventoryKind.Program && Owns(change.Location, incident.Path),
-        IncidentKind.BlueScreen => change.Kind is InventoryKind.Driver or InventoryKind.Windows && !IncidentClassifier.IsHardwareStop(incident.Subject),
+        IncidentKind.BlueScreen => change.Kind is InventoryKind.Driver or InventoryKind.Windows && !StopCodes.IsHardware(incident.Subject),
         _ => false,
     };
 

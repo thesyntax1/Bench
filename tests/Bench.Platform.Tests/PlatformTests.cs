@@ -186,6 +186,40 @@ public class PlatformTests
     }
 
     [Fact]
+    public void Security_state_is_plausible()
+    {
+        var state = new SecurityProbe().Read();
+        Assert.True(state.Build > 10000);
+        Assert.NotEqual("", state.Edition);
+        Assert.NotNull(state.AsksBeforeChanges);
+        Assert.NotNull(state.RemoteDesktop);
+        if (state.Accounts is { } accounts) Assert.All(accounts, a => Assert.NotEqual("", a.Name));
+    }
+
+    [Fact]
+    public void Foreign_files_among_the_dumps_are_skipped()
+    {
+        var folder = Directory.CreateTempSubdirectory("bench-dumps").FullName;
+        try
+        {
+            Assert.Empty(DumpHelper.ReadAll(Path.Combine(folder, "missing")));
+            File.WriteAllBytes(Path.Combine(folder, "empty.dmp"), []);
+            File.WriteAllBytes(Path.Combine(folder, "other.dmp"), new byte[100_000]);
+            Assert.Empty(DumpHelper.ReadAll(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Theory]
+    [InlineData("--dumps")]
+    [InlineData("--dumps", "other")]
+    [InlineData("--dumps", "Bench.Dumps.0123456789abcdef0123456789abcdef\\x")]
+    public void Dump_helper_accepts_only_its_own_pipe(params string[] args) => Assert.Equal(2, DumpHelper.Run(args));
+
+    [Fact]
     public void A_window_that_handles_no_messages_is_noticed()
     {
         const uint visible = 0x10000000;

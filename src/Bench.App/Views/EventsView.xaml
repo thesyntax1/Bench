@@ -5,20 +5,17 @@
              xmlns:c="clr-namespace:Bench.App.Controls">
   <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
     <StackPanel MaxWidth="1040" Margin="36,30,36,36">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.all}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=all}" />
-          <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.apps}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=apps}" />
-          <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.system}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=system}" />
-          <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.changes}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=changes}" />
-        </StackPanel>
-        <StackPanel>
-          <TextBlock Text="{i:T nav.events}" Style="{StaticResource PageTitle}" />
-          <TextBlock Text="{Binding Summary}" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
-        </StackPanel>
-      </DockPanel>
+      <TextBlock Text="{i:T nav.events}" Style="{StaticResource PageTitle}" />
+      <TextBlock Text="{Binding Summary}" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+      <StackPanel Orientation="Horizontal" Margin="-12,14,0,0">
+        <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.all}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=all}" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.apps}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=apps}" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.system}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=system}" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.crashes}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=crashes}" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.changes}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=changes}" />
+      </StackPanel>
 
-      <Border Style="{StaticResource Card}" Margin="0,18,0,0" Visibility="{Binding Bars, Converter={StaticResource VisibleWhen}}">
+      <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding Bars, Converter={StaticResource VisibleWhen}}">
         <StackPanel>
           <ItemsControl ItemsSource="{Binding Bars}" Height="60" Focusable="False">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -41,6 +38,37 @@
             <Rectangle Width="10" Height="10" RadiusX="2" RadiusY="2" Fill="{DynamicResource Bad}" Margin="18,0,6,0" />
             <TextBlock Text="{i:T events.legend.major}" Style="{StaticResource MutedText}" FontSize="12" />
           </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource Card}" Margin="0,18,0,0" Visibility="{Binding ShowsCrashes, Converter={StaticResource VisibleWhen}}">
+        <StackPanel>
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="{i:T dump.read}" Command="{Binding ReadDumps}" Style="{StaticResource PrimaryButton}" VerticalAlignment="Top" Margin="20,0,0,0" AutomationProperties.AutomationId="ReadDumps" />
+            <StackPanel>
+              <TextBlock Text="{i:T dump.title}" Style="{StaticResource SectionTitle}" />
+              <TextBlock Text="{Binding DumpSummary}" Style="{StaticResource Body}" FontWeight="SemiBold" Margin="0,6,0,0" AutomationProperties.AutomationId="DumpSummary" AutomationProperties.LiveSetting="Polite" />
+              <TextBlock Text="{i:T dump.intro}" Style="{StaticResource MutedText}" Margin="0,6,0,0" />
+            </StackPanel>
+          </DockPanel>
+          <ItemsControl ItemsSource="{Binding Dumps}" Focusable="False" Margin="0,8,0,0" Visibility="{Binding Dumps, Converter={StaticResource VisibleWhen}}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,12">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Time}" Style="{StaticResource MutedText}" />
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Text="{Binding Code}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding Suspect}" Style="{StaticResource Body}" Margin="0,2,0,0" Visibility="{Binding Suspect, Converter={StaticResource VisibleWhen}}" />
+                      <TextBlock Text="{Binding Why}" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+                      <TextBlock Style="{StaticResource Body}" Margin="0,4,0,0"><Run Text="{i:T finding.suggestion}" FontWeight="SemiBold" /> <Run Text="{Binding Suggestion, Mode=OneWay}" /></TextBlock>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
       </Border>
 

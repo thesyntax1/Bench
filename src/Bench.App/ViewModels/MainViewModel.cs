@@ -40,6 +40,7 @@ public sealed class MainViewModel : ObservableObject, IShell
             new("processes", Loc.T("nav.processes"), "Icon.Processes", new ProcessesViewModel(services, this)),
             new("events", Loc.T("nav.events"), "Icon.Events", new EventsViewModel(services, this)),
             new("freezes", Loc.T("nav.freezes"), "Icon.Freezes", new FreezesViewModel(services, this)),
+            new("security", Loc.T("nav.security"), "Icon.Security", new SecurityViewModel(services, this)),
             new("network", Loc.T("nav.network"), "Icon.Network", new NetworkViewModel(services, this)),
             new("repair", Loc.T("nav.repair"), "Icon.Repair", new RepairViewModel(services, this)),
             new("compare", Loc.T("nav.compare"), "Icon.Compare", new CompareViewModel(services, this)),
@@ -94,6 +95,14 @@ public sealed class MainViewModel : ObservableObject, IShell
 
     public void NavigateTo(FindingTarget target)
     {
+        if (target == FindingTarget.Crashes)
+        {
+            // Blue screens are one view of the error history, not a page of their own.
+            Selected = Items.First(i => i.Id == "events");
+            ((EventsViewModel)Selected.Page).Filter = "crashes";
+            return;
+        }
+
         if (Items.FirstOrDefault(i => i.Id.Equals(target.ToString(), StringComparison.OrdinalIgnoreCase)) is { } item) Selected = item;
     }
 

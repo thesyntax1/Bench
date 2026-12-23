@@ -173,4 +173,30 @@ internal static class Native
 
     [DllImport("dwmapi.dll")]
     public static extern int DwmGetWindowAttribute(nint window, int attribute, out int value, int size);
+
+    /// <summary>USER_INFO_3.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct UserInfo
+    {
+        public nint Name, Password;
+        public uint PasswordAge, Privilege;
+        public nint HomeFolder, Comment;
+        public uint Flags;
+        public nint ScriptPath;
+        public uint OperatorFlags;
+        public nint FullName, UserComment, Parameters, Workstations;
+        public uint LastLogon, LastLogoff, Expires, MaxStorage, UnitsPerWeek;
+        public nint LogonHours;
+        public uint BadPasswords, Logons;
+        public nint LogonServer;
+        public uint Country, CodePage, Rid, PrimaryGroup;
+        public nint Profile, HomeDrive;
+        public uint PasswordExpired;
+    }
+
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    public static extern int NetUserEnum(string? server, uint level, uint filter, out nint buffer, uint maxLength, out uint read, out uint total, nint resume);
+
+    [DllImport("netapi32.dll", ExactSpelling = true)]
+    public static extern int NetApiBufferFree(nint buffer);
 }

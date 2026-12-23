@@ -1,6 +1,7 @@
 using Bench.App.Infrastructure;
 using Bench.App.Services;
 using Bench.Core.Changes;
+using Bench.Core.Crashes;
 using Bench.Core.Events;
 using Bench.Core.Localization;
 
@@ -12,21 +13,35 @@ public sealed record IncidentDay(string Day, IReadOnlyList<IncidentRow> Rows) : 
 
 public sealed record DayBar(string Tooltip, double Height, bool HasMajor) : Row;
 
-public sealed class EventsViewModel(AppServices services, IShell shell) : PageViewModel(services, shell)
+public sealed record DumpRow(string Time, string Code, string Suspect, string Why, string Suggestion) : Row;
+
+public sealed class EventsViewModel : PageViewModel
 {
     private const int MaxRows = 300;
 
-    /// <summary>"all", "apps", "system" or "changes".</summary>
+    public EventsViewModel(AppServices services, IShell shell) : base(services, shell) => ReadDumps = Command(ReadDumpsAsync);
+
+    public AsyncCommand ReadDumps { get; }
+
+    /// <summary>"all", "apps", "system", "crashes" or "changes".</summary>
     public string Filter
     {
         get;
-        set { if (Set(ref field, value)) Show(); }
+        set
+        {
+            if (!Set(ref field, value)) return;
+            Raise(nameof(ShowsCrashes));
+            Show();
+        }
     } = "all";
 
     public IReadOnlyList<IncidentDay> Days { get; private set => Set(ref field, value); } = [];
     public IReadOnlyList<DayBar> Bars { get; private set => Set(ref field, value); } = [];
     public string Summary { get; private set => Set(ref field, value); } = "";
     public string Note { get; private set => Set(ref field, value); } = "";
+    public bool ShowsCrashes => Filter == "crashes";
+    public IReadOnlyList<DumpRow> Dumps { get; private set => Set(ref field, value); } = [];
+    public string DumpSummary { get; private set => Set(ref field, value); } = "";
     public string RangeStart { get; private set => Set(ref field, value); } = "";
 
     public override void OnShown() => Show();
@@ -36,10 +51,12 @@ public sealed class EventsViewModel(AppServices services, IShell shell) : PageVi
     private void Show()
     {
         if (Services.Diagnostics.Facts is not { } facts) return;
+        ShowDumps();
         var incidents = (facts.Incidents ?? []).Where(i => Filter switch
         {
             "apps" => i.Kind is IncidentKind.AppCrash or IncidentKind.AppHang,
             "system" => i.Kind is not (IncidentKind.AppCrash or IncidentKind.AppHang),
+            "crashes" => i.Kind == IncidentKind.BlueScreen,
             "changes" => false,
             _ => true,
         }).ToList();
@@ -54,6 +71,30 @@ public sealed class EventsViewModel(AppServices services, IShell shell) : PageVi
             ? (Loc.T("events.summary.changes", changes.Count), changes.Count == 0 ? Loc.T("events.none.changes") : "")
             : facts.Incidents is null ? ("", Loc.T("events.unavailable"))
             : (Loc.T("events.summary", incidents.Count), incidents.Count == 0 ? Loc.T("events.none") : "");
+    }
+
+    private void ShowDumps()
+    {
+        var dumps = Services.Diagnostics.Facts?.Dumps ?? [];
+        Dumps = dumps.Select(d => new DumpRow(Format.DateTime(d.Time), d.CodeName, string.Join(Environment.NewLine, d.Suspects.Select(s => s.Describe())), d.Why, d.Suggestion)).ToList();
+        DumpSummary = dumps.Count == 0 ? Loc.T(Services.Dumps.Records ? "dump.never" : "dump.disabled")
+            : CrashAnalyzer.Common(dumps) is { } common ? Loc.T("dump.summary.driver", common.Suspect.Driver, common.Dumps, common.Total)
+            : Loc.T(CrashAnalyzer.SuggestsMemory(dumps) ? "dump.summary.memory" : "dump.summary.none", dumps.Count);
+    }
+
+    private async Task ReadDumpsAsync()
+    {
+        DumpSummary = Loc.T("dump.reading");
+        try
+        {
+            var count = await Services.Dumps.RefreshAsync();
+            await Services.Diagnostics.RefreshAsync();
+            Shell.Notify(count > 0 ? Loc.T("notice.dumps", count) : Loc.T("notice.dumps.none"));
+        }
+        finally
+        {
+            ShowDumps();
+        }
     }
 
     private static IncidentRow Row(Incident i) =>

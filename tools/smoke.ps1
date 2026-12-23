@@ -14,8 +14,64 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 
+Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class TestDump
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Request { public uint Flags, Code; public UIntPtr P1, P2, P3, P4; public uint Processes, Threads; public IntPtr Handles; }
+
+    [DllImport("ntdll.dll")] private static extern int NtSystemDebugControl(int command, ref Request request, int length, byte[] output, int size, out int written);
+    [DllImport("kernel32.dll")] private static extern IntPtr OpenThread(uint access, bool inherit, uint id);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("psapi.dll")] private static extern bool EnumDeviceDrivers([Out] UIntPtr[] bases, int size, out int needed);
+    [DllImport("psapi.dll", CharSet = CharSet.Unicode)] private static extern int GetDeviceDriverFileNameW(UIntPtr address, StringBuilder name, int size);
+
+    /// <summary>Returns the driver that the dump blames, with its company.</summary>
+    public static string Write(string path)
+    {
+        Process.EnterDebugMode();
+        var bases = new UIntPtr[4096];
+        int needed, written;
+        if (!EnumDeviceDrivers(bases, bases.Length * UIntPtr.Size, out needed)) throw new Win32Exception();
+        string culprit = null;
+        var address = UIntPtr.Zero;
+        for (var i = 0; i < needed / UIntPtr.Size; i++)
+        {
+            var name = new StringBuilder(260);
+            GetDeviceDriverFileNameW(bases[i], name, 260);
+            var file = name.ToString().Replace(@"\SystemRoot", Environment.GetEnvironmentVariable("windir")).Replace(@"\??\", "");
+            if (!file.EndsWith(".sys", StringComparison.OrdinalIgnoreCase) || !File.Exists(file)) continue;
+            var company = FileVersionInfo.GetVersionInfo(file).CompanyName ?? "";
+            if (company.StartsWith("Microsoft")) continue;
+            culprit = Path.GetFileName(file) + " (" + company + ")";
+            address = bases[i];
+            break;
+        }
+
+        if (culprit == null) throw new InvalidOperationException("Every driver here is from Microsoft");
+        var handles = Marshal.AllocHGlobal(IntPtr.Size);
+        Marshal.WriteIntPtr(handles, OpenThread(0x1FFFFF, false, GetCurrentThreadId()));
+        var request = new Request { Code = 0xD1, P4 = new UIntPtr(address.ToUInt64() + 0x1010), Threads = 1, Handles = handles };
+        var output = new byte[4 << 20];
+        var status = NtSystemDebugControl(29, ref request, Marshal.SizeOf(request), output, output.Length, out written);
+        if (status < 0) throw new InvalidOperationException("Windows wrote no dump: 0x" + status.ToString("X8"));
+        Array.Resize(ref output, written);
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllBytes(path, output);
+        return culprit;
+    }
+}
+'@
+
 # The pages in the order of the navigation.
-$ids = [Collections.Generic.List[string]]('overview', 'health', 'performance', 'storage', 'startup', 'processes', 'events', 'freezes', 'network', 'repair', 'compare', 'actions', 'report', 'settings')
+$ids = [Collections.Generic.List[string]]('overview', 'health', 'performance', 'storage', 'startup', 'processes', 'events', 'freezes', 'security', 'network', 'repair', 'compare', 'actions', 'report', 'settings')
 $screens = Join-Path (Get-Location) 'artifacts\screens'
 $folder = Join-Path $env:ProgramFiles 'Bench'
 $log = Join-Path $env:LOCALAPPDATA 'Bench\bench.log'
@@ -158,6 +214,20 @@ Wait-For 'A record of the reported freeze' 30 { (Get-Texts 60) -match 'Reported 
 Save-Screen 'freeze-reported'
 Write-Result 'Freeze reported' (Get-Texts 60)
 if ((Get-Texts 60) -match 'The window of dwm|dwm\.exe penceresi') { throw 'The window manager was blamed for the frozen window' }
+
+# Windows can write the small dump of a blue screen without one. A driver of this PC is named as the culprit.
+$culprit = [TestDump]::Write("$env:windir\Minidump\bench-test.dmp")
+Show-Page 'events'
+$filters = Find-All $window ([Windows.Automation.ControlType]::RadioButton)
+$filters[$filters.Count - 2].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Start-Sleep -Seconds 1
+$before = (Find-ById 'DumpSummary').Current.Name
+Invoke-Button (Find-ById 'ReadDumps')
+Wait-For 'The result of the dumps' 60 { (Get-Texts 60) -match 'DRIVER_IRQL' }
+Save-Screen 'crash-dumps'
+Write-Result 'Crash dumps' "Culprit: $culprit`nBefore: $before`n$(Get-Texts 60)"
+Remove-Item "$env:windir\Minidump\bench-test.dmp"
+if ((Get-Texts 60) -notmatch [regex]::Escape($culprit.Split(' ')[0])) { throw 'The driver was not named' }
 
 Show-Page 'performance'
 Invoke-Button (Find-ById 'RunTest')

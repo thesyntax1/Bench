@@ -26,6 +26,8 @@ public static class ReportService
             Incidents = facts.Incidents,
             Changes = facts.Changes,
             Freezes = facts.Freezes,
+            Dumps = facts.Dumps,
+            Security = facts.Security,
             Performances = facts.Performances,
             Actions = services.Journal.Read(50),
         };

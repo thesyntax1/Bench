@@ -15,25 +15,6 @@ public static class IncidentClassifier
         ["c0000135"] = "missingdll", ["c06d007e"] = "missingdll", ["c0000142"] = "dllinit", ["e06d7363"] = "cpp",
     };
 
-    private static readonly Dictionary<uint, (string Name, string Hint)> StopCodes = new()
-    {
-        [0x0A] = ("IRQL_NOT_LESS_OR_EQUAL", "driver"), [0x1A] = ("MEMORY_MANAGEMENT", "memory"),
-        [0x1E] = ("KMODE_EXCEPTION_NOT_HANDLED", "driver"), [0x24] = ("NTFS_FILE_SYSTEM", "disk"),
-        [0x3B] = ("SYSTEM_SERVICE_EXCEPTION", "driver"), [0x50] = ("PAGE_FAULT_IN_NONPAGED_AREA", "memory"),
-        [0x7A] = ("KERNEL_DATA_INPAGE_ERROR", "disk"), [0x7B] = ("INACCESSIBLE_BOOT_DEVICE", "disk"),
-        [0x7E] = ("SYSTEM_THREAD_EXCEPTION_NOT_HANDLED", "driver"), [0x9F] = ("DRIVER_POWER_STATE_FAILURE", "driver"),
-        [0xA0] = ("INTERNAL_POWER_ERROR", "driver"), [0xC2] = ("BAD_POOL_CALLER", "driver"),
-        [0xD1] = ("DRIVER_IRQL_NOT_LESS_OR_EQUAL", "driver"), [0xEF] = ("CRITICAL_PROCESS_DIED", "system"),
-        [0xF7] = ("DRIVER_OVERRAN_STACK_BUFFER", "driver"), [0x101] = ("CLOCK_WATCHDOG_TIMEOUT", "hardware"),
-        [0x116] = ("VIDEO_TDR_FAILURE", "gpu"), [0x119] = ("VIDEO_SCHEDULER_INTERNAL_ERROR", "gpu"),
-        [0x124] = ("WHEA_UNCORRECTABLE_ERROR", "hardware"), [0x133] = ("DPC_WATCHDOG_VIOLATION", "driver"),
-        [0x139] = ("KERNEL_SECURITY_CHECK_FAILURE", "driver"), [0x154] = ("UNEXPECTED_STORE_EXCEPTION", "disk"),
-        [0x1A9] = ("KERNEL_AUTO_BOOST_INVALID_LOCK_RELEASE", "driver"),
-    };
-
-    /// <summary>True for stop codes that point to failing hardware rather than to software.</summary>
-    public static bool IsHardwareStop(string name) => StopCodes.Values.Any(c => c.Name == name && c.Hint is "hardware" or "disk");
-
     public static IReadOnlyList<Incident> Classify(IEnumerable<RawEvent> events)
     {
         var incidents = new List<Incident>();
@@ -86,13 +67,12 @@ public static class IncidentClassifier
 
     private static Incident BlueScreen(DateTimeOffset time, uint code, string? dump)
     {
-        var known = StopCodes.TryGetValue(code, out var info);
+        var name = StopCodes.Name(code);
         var hex = $"0x{code:X8}";
-        var details = new List<KeyValuePair<string, string>> { new(Loc.T("incident.field.stopcode"), known ? $"{info.Name} ({hex})" : hex) };
+        var details = new List<KeyValuePair<string, string>> { new(Loc.T("incident.field.stopcode"), name == hex ? hex : $"{name} ({hex})") };
         if (!string.IsNullOrEmpty(dump)) details.Add(new(Loc.T("incident.field.dump"), dump));
-        return new Incident(time, IncidentKind.BlueScreen, IncidentSeverity.Critical, known ? info.Name : hex,
-            Loc.T("incident.bsod.title", known ? info.Name : hex),
-            Loc.T("incident.bsod.why." + (known ? info.Hint : "unknown")), details);
+        return new Incident(time, IncidentKind.BlueScreen, IncidentSeverity.Critical, name,
+            Loc.T("incident.bsod.title", name), Loc.T("incident.bsod.why." + StopCodes.Hint(code)), details);
     }
 
     private static Incident AppCrash(RawEvent e)

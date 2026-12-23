@@ -1,4 +1,5 @@
 using Bench.Core.Changes;
+using Bench.Core.Crashes;
 using Bench.Core.Events;
 using Bench.Core.Freezes;
 using Bench.Core.Localization;
@@ -6,6 +7,7 @@ using Bench.Core.Machine;
 using Bench.Core.Performance;
 using Bench.Core.Processes;
 using Bench.Core.Repair;
+using Bench.Core.Security;
 using Bench.Core.Startup;
 
 namespace Bench.Core.Diagnostics;
@@ -28,6 +30,9 @@ public sealed record DiagnosticInput
 
     /// <summary>Latest results of the repair page, by drive; the empty key is Windows itself.</summary>
     public IReadOnlyDictionary<string, RepairRecord> Repairs { get; init; } = new Dictionary<string, RepairRecord>();
+    /// <summary>What the crash dumps say, as far as the user has let Bench read them.</summary>
+    public IReadOnlyList<CrashDump> Dumps { get; init; } = [];
+    public IReadOnlyList<SecurityCheck> Security { get; init; } = [];
     public IReadOnlyList<FreezeRecord> Freezes { get; init; } = [];
     public IReadOnlyList<PerformanceResult> Performances { get; init; } = [];
     public IReadOnlyList<(ProcessGroup Group, IReadOnlyList<ProcessInsight> Insights)> Processes { get; init; } = [];
@@ -51,6 +56,7 @@ public static class DiagnosticEngine
         BatteryWear(input, findings);
         Crashes(input, findings);
         Damage(input, findings);
+        SecurityGaps(input, findings);
         RepeatedFreezes(input, findings);
         LostSpeed(input, findings);
         StartupLoad(input, findings);
@@ -137,10 +143,13 @@ public static class DiagnosticEngine
 
         var bsod = month.Where(i => i.Kind == IncidentKind.BlueScreen).ToList();
         if (bsod.Count > 0)
+        {
+            var last = bsod.MaxBy(i => i.Time)!;
+            var (why, suggestion, suspect) = ReadDumps(input, last);
             findings.Add(WithChanges(input, incidents.Where(i => i.Kind == IncidentKind.BlueScreen).ToList(),
-                "bsod", bsod.Count > 1 ? FindingSeverity.Critical : FindingSeverity.Attention, Loc.T("finding.bsod.title", bsod.Count),
-                bsod.MaxBy(i => i.Time)!.Explanation, Loc.T("finding.bsod.do"),
-                Evidence(("evidence.last", Format.DateTime(bsod.Max(i => i.Time))), ("evidence.stopcode", bsod.MaxBy(i => i.Time)!.Subject)), keepWhy: true));
+                "bsod", bsod.Count > 1 ? FindingSeverity.Critical : FindingSeverity.Attention, Loc.T("finding.bsod.title", bsod.Count), why, suggestion,
+                Evidence(("evidence.last", Format.DateTime(last.Time)), ("evidence.stopcode", last.Subject), ("evidence.suspect", suspect)), keepWhy: true) with { Target = FindingTarget.Crashes });
+        }
 
         var shutdowns = month.Where(i => i.Kind == IncidentKind.UnexpectedShutdown).ToList();
         if (shutdowns.Count >= 2)
@@ -151,6 +160,24 @@ public static class DiagnosticEngine
         AddHardware(month, IncidentKind.HardwareError, "hardware", findings);
         AddHardware(month, IncidentKind.DiskError, "diskerror", findings, FindingTarget.Repair);
     }
+
+    /// <summary>What the dumps add to the general explanation of the stop code, once they have been read.</summary>
+    private static (string Why, string Suggestion, string Suspect) ReadDumps(DiagnosticInput input, Incident last)
+    {
+        var dumps = input.Dumps.Where(d => input.Now - d.Time <= TimeSpan.FromDays(30)).ToList();
+        if (CrashAnalyzer.Common(dumps) is { } common)
+            return (Loc.T("finding.bsod.why.driver", common.Suspect.Driver), common.Suspect.Suggestion,
+                Loc.T("evidence.suspect.count", common.Suspect.Describe(), common.Dumps, common.Total));
+        if (CrashAnalyzer.SuggestsMemory(dumps)) return (Loc.T("finding.bsod.why.memory"), Loc.T("finding.bsod.do.memory"), "");
+        // Windows logs the crash at the next start, so the dump is always a little older than the event.
+        var read = dumps.Any(d => last.Time - d.Time < TimeSpan.FromDays(1));
+        return (last.Explanation, read ? Loc.T("finding.bsod.do") : Loc.T("finding.bsod.do") + " " + Loc.T("finding.bsod.do.read"), "");
+    }
+
+    private static void SecurityGaps(DiagnosticInput input, List<Finding> findings) =>
+        findings.AddRange(input.Security.Where(c => c.Level is SecurityLevel.Attention or SecurityLevel.Critical).Select(c =>
+            new Finding("security." + c.Topic, c.Level == SecurityLevel.Critical ? FindingSeverity.Critical : FindingSeverity.Attention,
+                c.Status, c.Why, c.Suggestion, Evidence(("evidence.measured", c.Detail)), FindingTarget.Security)));
 
     /// <summary>Adds the changes that directly preceded the failures, if the log shows that they were absent before.</summary>
     private static Finding WithChanges(DiagnosticInput input, IReadOnlyList<Incident> all, string id, FindingSeverity severity,

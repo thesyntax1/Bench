@@ -1,16 +1,15 @@
 using System.ComponentModel;
 using System.Globalization;
-using System.Management;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using Bench.Core.Machine;
 using Microsoft.Win32;
+using static Bench.Platform.Wmi;
 
 namespace Bench.Platform;
 
 public sealed class SystemProbe : ISystemProbe
 {
-    private static readonly TimeSpan WmiTimeout = TimeSpan.FromSeconds(8);
     private (long Idle, long Total) _lastCpu;
     private readonly Lock _gate = new();
 
@@ -131,37 +130,6 @@ public sealed class SystemProbe : ISystemProbe
         double? health = designed > 0 && full > 0 ? Math.Min(100, 100 * full.Value / designed.Value) : null;
         return new BatteryStatus(power.BatteryPercent, power.AcLine == 1, health);
     }
-
-    /// <summary>Null when WMI is damaged, the class is missing or access is denied. All of these occur on healthy-looking machines.</summary>
-    private static List<Dictionary<string, object?>>? Query(string scope, string query)
-    {
-        try
-        {
-            using var searcher = new ManagementObjectSearcher(new ManagementScope(scope), new ObjectQuery(query),
-                new System.Management.EnumerationOptions { Timeout = WmiTimeout, ReturnImmediately = true, Rewindable = false });
-            using var results = searcher.Get();
-            var rows = new List<Dictionary<string, object?>>();
-            foreach (var item in results)
-            {
-                using (item)
-                    rows.Add(item.Properties.Cast<PropertyData>().ToDictionary(p => p.Name, p => (object?)p.Value, StringComparer.OrdinalIgnoreCase));
-            }
-
-            return rows;
-        }
-        catch (Exception ex) when (ex is ManagementException or COMException or UnauthorizedAccessException or PlatformNotSupportedException or TypeInitializationException)
-        {
-            return null;
-        }
-    }
-
-    private static string Text(Dictionary<string, object?> row, string name) =>
-        row.TryGetValue(name, out var value) ? Convert.ToString(value, CultureInfo.InvariantCulture)?.Trim() ?? "" : "";
-
-    private static double? Number(Dictionary<string, object?> row, string name) =>
-        row.TryGetValue(name, out var value) && value is not null
-            && double.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
-            ? number : null;
 
     private static Native.MemoryStatus ReadMemory()
     {

@@ -16,7 +16,7 @@ Program dosyaları, MSI, kurulum motoru ve kurulum programı imzalanır ve zaman
 
 ## 3. Elle denetim
 
-Her gönderimde GitHub, kurulum programını Windows Server üzerinde kurar, on dört sayfayı açar, bilerek dondurulan bir pencerenin yakalandığını, performans testini ve önce/sonra ölçümünü dener, ölçer ve kaldırır (`tools/smoke.ps1`). Sonuçlar çalıştırmanın özetinde, ekran görüntüleri `Screenshots` dosyasındadır. Sürüm etiketlerinde ve ileti metninde `[repair]` geçen gönderimlerde ayrıca bir Windows dosyası bilerek bozulur ve Bench ile onarılır. Aşağıdakiler temiz bir Windows 10 ve Windows 11 kurulumunda elle denenir:
+Her gönderimde GitHub, kurulum programını Windows Server üzerinde kurar, on beş sayfayı açar, bilerek dondurulan bir pencerenin yakalandığını, Windows'a hazırlattığı bir mavi ekran dökümünde sürücünün bulunduğunu, performans testini ve önce/sonra ölçümünü dener, ölçer ve kaldırır (`tools/smoke.ps1`). Sonuçlar çalıştırmanın özetinde, ekran görüntüleri `Screenshots` dosyasındadır. Sürüm etiketlerinde ve ileti metninde `[repair]` geçen gönderimlerde ayrıca bir Windows dosyası bilerek bozulur ve Bench ile onarılır. Aşağıdakiler temiz bir Windows 10 ve Windows 11 kurulumunda elle denenir:
 
 - [ ] Kurulum, başlatma, eski sürümün üzerine yükseltme ve kaldırma
 - [ ] Kurulum ekranı Türkçe Windows'ta Türkçe, diğerlerinde İngilizce açılıyor
@@ -25,6 +25,8 @@ Her gönderimde GitHub, kurulum programını Windows Server üzerinde kurar, on 
 - [ ] Temizlik yap ve geri al; dosyaların yerine döndüğünü doğrula
 - [ ] Onarım: denetimi durdur, yönetici iznini reddet, denetim sürerken pencereyi kapat; sonuç bildirim olarak gelmeli
 - [ ] Hata geçmişi > Değişiklikler: ilk açılışta son 30 günün kurulumları görünüyor; bir program kurup "Yeniden kontrol et" deyince o da ekleniyor. Bir sürücü güncelle ve aynısını doğrula. USB aygıtı çıkarıp takmak kayıt oluşturmamalı
+- [ ] Mavi ekranlar: "Dökümleri incele" ile yönetici iznini hem reddet hem onayla
+- [ ] Güvenlik: standart kullanıcıyla ve başka marka virüsten koruma kuruluyken sonuçları Windows Güvenliği ile karşılaştır; her "Ayarı aç" düğmesini dene
 - [ ] Disk sağlığı, sıcaklık ve pil bilgisi olan ve olmayan bilgisayar
 - [ ] İnternet varken, yokken ve DNS bozukken ağ testi
 - [ ] Yalnızca klavye ve Ekran Okuyucusu ile kullanım

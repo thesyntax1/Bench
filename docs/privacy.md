@@ -5,6 +5,8 @@
 - Ölçümler, ayarlar ve işlem geçmişi `%LOCALAPPDATA%\Bench` klasöründeki yerel veritabanında durur.
 - Dakikalık ölçümler 30 gün saklanır.
 - Donma kayıtları 90 gün saklanır: o sıradaki işlemci, disk ve bellek yükü ile en yoğun programların adları. Pencere başlıkları ve içerikleri okunmaz. Donmalar sayfasından kapatılabilir.
+- Mavi ekran dökümlerinden yalnızca zaman, durdurma kodu ve sürücü bilgileri 1 yıl saklanır. Dökümdeki bellek içeriği saklanmaz.
+- Güvenlik sayfasındaki sonuçlar saklanmaz. Hesap adları ekranda görünür; rapora yalnızca adların gizlenmemesi seçilirse yazılır.
 - Performans testleri ve önce/sonra karşılaştırmaları, sen silene kadar saklanır.
 - Kurulu programların, sürücülerin, Windows sürümünün ve başlangıç kayıtlarının son listesi tutulur. Listeler arasındaki farklar 90 gün saklanır.
 - Hesap, telemetri ve otomatik güncelleme denetimi yoktur.
@@ -24,6 +26,8 @@ Ayrıca sistem dosyaları onarılırken Windows, bozuk parçaların özgün kopy
 - Program yönetici yetkisi olmadan çalışır.
 - Tüm kullanıcıları etkileyen bir başlangıç kaydını değiştirmek için Windows'tan izin istenir. Yükseltilen işlem yalnızca var olan bir kaydı açar veya kapatır ve kapanır.
 - Onarım sayfasındaki denetim ve onarımlar için de izin istenir. Yükseltilen işlem yalnızca sabit bir iş adı ve sürücü harfi kabul eder, Windows'un kendi araçlarını tam yoluyla çalıştırır ve bitince kapanır.
+- "Dökümleri incele" için de izin istenir, çünkü Windows dökümleri yalnızca yöneticilere açar. Yükseltilen işlem Windows'un küçük döküm klasöründeki en yeni 30 dosyayı okur, durdurma kodu ve sürücü adlarını geri verir ve hiçbir şey yazmaz.
+- Güvenlik denetimi yönetici yetkisi istemez ve hiçbir ayarı değiştirmez; okunamayan ayar "okunamadı" olarak gösterilir.
 - Program `Program Files` altına kurulur; bu klasörü yönetici olmayan bir kullanıcı veya program değiştiremez.
 
 ## Değişiklikler

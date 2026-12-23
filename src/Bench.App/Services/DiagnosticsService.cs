@@ -1,4 +1,5 @@
 using Bench.Core.Changes;
+using Bench.Core.Crashes;
 using Bench.Core.Data;
 using Bench.Core.Diagnostics;
 using Bench.Core.Events;
@@ -7,6 +8,7 @@ using Bench.Core.Machine;
 using Bench.Core.Performance;
 using Bench.Core.Processes;
 using Bench.Core.Repair;
+using Bench.Core.Security;
 using Bench.Core.Startup;
 
 namespace Bench.App.Services;
@@ -25,11 +27,13 @@ public sealed record MachineFacts(
     IReadOnlyDictionary<string, RepairRecord> Repairs,
     IReadOnlyList<FreezeRecord> Freezes,
     IReadOnlyList<PerformanceResult> Performances,
+    IReadOnlyList<CrashDump> Dumps,
+    IReadOnlyList<SecurityCheck> Security,
     DateTimeOffset Taken);
 
 public sealed class DiagnosticsService(
     ISystemProbe system, IStartupStore startup, IEventSource events, BootStore boots, ChangeTracker changes, RepairHistory repairs,
-    FreezeService freezes, PerformanceService performances, MonitorService monitor)
+    FreezeService freezes, PerformanceService performances, DumpService dumps, ISecurityProbe security, MonitorService monitor)
 {
     public static readonly TimeSpan IncidentWindow = TimeSpan.FromDays(30);
     private static readonly TimeSpan FirstReadingLimit = TimeSpan.FromSeconds(5);
@@ -82,6 +86,8 @@ public sealed class DiagnosticsService(
             Repairs = facts.Repairs,
             Freezes = facts.Freezes,
             Performances = facts.Performances,
+            Dumps = facts.Dumps,
+            Security = facts.Security,
             Processes = monitor.Groups().Select(g => (g, Explain(g))).ToList(),
         });
     }
@@ -92,10 +98,13 @@ public sealed class DiagnosticsService(
         var performance = Try(events.ReadBootPerformance, BootPerformance.Unavailable);
         var (incidents, since) = Try<(IReadOnlyList<Incident>?, DateTimeOffset?)>(ReadIncidents, (null, null));
         var volumes = Try(system.GetVolumes, []);
-        return new MachineFacts(system.GetSystemInfo(), volumes, Try(system.GetHardware, HardwareSnapshot.Unavailable),
+        var hardware = Try(system.GetHardware, HardwareSnapshot.Unavailable);
+        var now = DateTimeOffset.Now;
+        return new MachineFacts(system.GetSystemInfo(), volumes, hardware,
             Try(startup.Read, []), performance, Try(() => ReadBoots(performance), []), incidents, since,
             Try(ReadChanges, []), Try(() => ReadRepairs(volumes), new Dictionary<string, RepairRecord>()),
-            Try(freezes.Read, []), Try(performances.Read, []), DateTimeOffset.Now);
+            Try(freezes.Read, []), Try(performances.Read, []), Try(dumps.Read, []),
+            Try(() => SecurityAudit.Evaluate(security.Read(), hardware.Battery is not null, now), []), now);
     }
 
     private IReadOnlyList<BootRecord> ReadBoots(BootPerformance performance)
