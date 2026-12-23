@@ -23,21 +23,23 @@ jobs:
             "exit=$($p.ExitCode) sec=$([int]$c.Elapsed.TotalSeconds) reads=$($times.Count) first=$($times[0..5] -join ',') head=$head`n" + (($text | Select-Object -First 5) -join "`n") + "`n..`n" + (($text | Select-Object -Last 6) -join "`n")
           }
           function Cbs($since) { (Get-Content C:\Windows\Logs\CBS\CBS.log | Where-Object { $_ -match '\[SR\]' -and $_.Substring(0,19) -ge $since } | Where-Object { $_ -notmatch 'Verifying \d+|Verify complete|Beginning Verify' } | Select-Object -First 14) -join "`n" }
-          $out = @()
-          $t = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-          Note 'sfc clean' ((RunTool sfc.exe '/verifyonly') + "`nCBS:`n" + (Cbs $t))
-          # A: only the System32 link differs, the store copy is intact
-          $f = 'C:\Windows\System32\find.exe'; takeown /f $f | Out-Null; icacls $f /grant 'Administrators:F' | Out-Null
-          Remove-Item $f -Force; Set-Content $f 'broken'
-          $t = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-          Note 'sfc A verifyonly' ((RunTool sfc.exe '/verifyonly') + "`nCBS:`n" + (Cbs $t))
-          Start-Sleep 2; $t = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-          Note 'sfc A scannow' ((RunTool sfc.exe '/scannow') + "`nCBS:`n" + (Cbs $t) + "`nsize now " + (Get-Item $f).Length)
-          # B: written in place, so the store copy is damaged too
-          $f = 'C:\Windows\System32\msinfo32.exe'; takeown /f $f | Out-Null; icacls $f /grant 'Administrators:F' | Out-Null
-          [IO.File]::WriteAllText($f, 'broken')
-          Start-Sleep 2; $t = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-          Note 'sfc B scannow' ((RunTool sfc.exe '/scannow') + "`nCBS:`n" + (Cbs $t))
-          Note 'dism scan B' (RunTool dism.exe '/English /Online /Cleanup-Image /ScanHealth')
-          Note 'chkdsk C' (RunTool chkdsk.exe 'C: /scan')
-          Get-ChildItem C:\Windows\System32\dismapi.dll | ForEach-Object { Note 'dismapi' $_.VersionInfo.FileVersion }
+          $vhd = 'C:\test.vhd'
+          @("create vdisk file=$vhd maximum=200 type=fixed","select vdisk file=$vhd","attach vdisk","create partition primary","format fs=ntfs quick label=TEST","assign letter=X") | Set-Content d.txt; diskpart /s d.txt | Out-Null
+          1..200 | ForEach-Object { Set-Content "X:\corruptme$_.txt" ("data " * 500) }
+          function Health { Get-CimInstance -Namespace root/Microsoft/Windows/Storage MSFT_Volume -Filter "DriveLetter='X'" | ForEach-Object { "health=$($_.HealthStatus) operational=$($_.OperationalStatus -join ',')" } }
+          Note 'vhd clean' ((RunTool chkdsk.exe 'X: /scan') + "`n" + (Health))
+          @("select vdisk file=$vhd","detach vdisk") | Set-Content d.txt; diskpart /s d.txt | Out-Null
+          $b = [IO.File]::ReadAllBytes($vhd); $latin = [Text.Encoding]::Latin1.GetString($b); $hits = 0
+          foreach ($n in 20..60) {
+            $at = $latin.IndexOf([Text.Encoding]::Latin1.GetString([Text.Encoding]::Unicode.GetBytes("corruptme$n.txt")))
+            while ($at -ge 0) { $r = $latin.LastIndexOf('FILE', $at); if ($r -ge 0 -and $at - $r -lt 1024) { for ($k = 0x38; $k -lt 0x1f0; $k++) { $b[$r + $k] = 0x5a }; $hits++; break }; $at = $latin.IndexOf([Text.Encoding]::Latin1.GetString([Text.Encoding]::Unicode.GetBytes("corruptme$n.txt")), $at + 2) }
+          }
+          [IO.File]::WriteAllBytes($vhd, $b)
+          @("select vdisk file=$vhd","attach vdisk") | Set-Content d.txt; diskpart /s d.txt | Out-Null; Start-Sleep 3
+          $letter = 'X'; if (-not (Test-Path X:\)) { @("select vdisk file=$vhd","select partition 1","assign letter=X") | Set-Content d.txt; diskpart /s d.txt | Out-Null }
+          $before = Health
+          Note 'vhd damaged scan' ("hits=$hits before: $before`n" + (RunTool chkdsk.exe 'X: /scan') + "`n" + (Health))
+          Note 'vhd scan again' ((RunTool chkdsk.exe 'X: /scan') + "`n" + (Health))
+          Note 'vhd spotfix' ((RunTool chkdsk.exe 'X: /spotfix') + "`n" + (Health))
+          Note 'vhd scan after' ((RunTool chkdsk.exe 'X: /scan') + "`n" + (Health))
+          Note 'C health' ((Get-CimInstance -Namespace root/Microsoft/Windows/Storage MSFT_Volume | ForEach-Object { "$($_.DriveLetter) $($_.FileSystem) $($_.HealthStatus) $($_.OperationalStatus -join ',')" }) -join "`n")
