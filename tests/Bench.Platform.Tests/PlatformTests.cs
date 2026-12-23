@@ -215,6 +215,16 @@ public class PlatformTests
         }
     }
 
+    [Fact]
+    public void Files_of_Windows_are_told_from_others()
+    {
+        Assert.True(DumpHelper.BelongsToWindows(Path.Combine(Environment.SystemDirectory, "drivers", "ntfs.sys")));
+        var file = Path.GetTempFileName();
+        Assert.False(DumpHelper.BelongsToWindows(file));
+        File.Delete(file);
+        Assert.False(DumpHelper.BelongsToWindows(file));
+    }
+
     [Theory]
     [InlineData("--dumps")]
     [InlineData("--dumps", "other")]

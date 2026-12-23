@@ -199,4 +199,15 @@ internal static class Native
 
     [DllImport("netapi32.dll", ExactSpelling = true)]
     public static extern int NetApiBufferFree(nint buffer);
+
+    [DllImport("kernel32.dll", EntryPoint = "FindFirstFileNameW", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    public static extern unsafe nint FindFirstFileName(string path, uint flags, ref uint length, char* name);
+
+    [DllImport("kernel32.dll", EntryPoint = "FindNextFileNameW", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern unsafe bool FindNextFileName(nint find, ref uint length, char* name);
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool FindClose(nint find);
 }

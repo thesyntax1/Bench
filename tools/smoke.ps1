@@ -33,8 +33,9 @@ public static class TestDump
     [DllImport("psapi.dll")] private static extern bool EnumDeviceDrivers([Out] UIntPtr[] bases, int size, out int needed);
     [DllImport("psapi.dll", CharSet = CharSet.Unicode)] private static extern int GetDeviceDriverFileNameW(UIntPtr address, StringBuilder name, int size);
 
-    /// <summary>Returns the driver that the dump blames, with its company.</summary>
-    public static string Write(string path)
+    /// <summary>Returns the driver that the dump blames, or null without a dump when this PC has no such driver.</summary>
+    /// <param name="named">Whether the file of the driver has to name its company.</param>
+    public static string Write(string path, bool named)
     {
         Process.EnterDebugMode();
         var bases = new UIntPtr[4096];
@@ -49,13 +50,13 @@ public static class TestDump
             var file = name.ToString().Replace(@"\SystemRoot", Environment.GetEnvironmentVariable("windir")).Replace(@"\??\", "");
             if (!file.EndsWith(".sys", StringComparison.OrdinalIgnoreCase) || !File.Exists(file)) continue;
             var company = FileVersionInfo.GetVersionInfo(file).CompanyName ?? "";
-            if (company.StartsWith("Microsoft")) continue;
-            culprit = Path.GetFileName(file) + " (" + company + ")";
+            if (company.Contains("Microsoft") || company.Trim().Length > 0 != named) continue;
+            culprit = Path.GetFileName(file);
             address = bases[i];
             break;
         }
 
-        if (culprit == null) throw new InvalidOperationException("Every driver here is from Microsoft");
+        if (culprit == null) return null;
         var handles = Marshal.AllocHGlobal(IntPtr.Size);
         Marshal.WriteIntPtr(handles, OpenThread(0x1FFFFF, false, GetCurrentThreadId()));
         var request = new Request { Code = 0xD1, P4 = new UIntPtr(address.ToUInt64() + 0x1010), Threads = 1, Handles = handles };
@@ -215,8 +216,14 @@ Save-Screen 'freeze-reported'
 Write-Result 'Freeze reported' (Get-Texts 60)
 if ((Get-Texts 60) -match 'The window of dwm|dwm\.exe penceresi') { throw 'The window manager was blamed for the frozen window' }
 
-# Windows can write the small dump of a blue screen without one. A driver of this PC is named as the culprit.
-$culprit = [TestDump]::Write("$env:windir\Minidump\bench-test.dmp")
+Show-Page 'security'
+Write-Result 'Security' (Get-Texts 70)
+
+# Windows can write the small dump of a blue screen without one. Drivers of this PC are made the culprits: one of
+# another maker, which has to be named, and one of Windows that names no company, which must not be.
+$culprit = [TestDump]::Write("$env:windir\Minidump\bench-test-1.dmp", $true)
+$inbox = [TestDump]::Write("$env:windir\Minidump\bench-test-2.dmp", $false)
+if (-not $culprit -and -not $inbox) { throw 'This PC has no driver to test with' }
 Show-Page 'events'
 $filters = Find-All $window ([Windows.Automation.ControlType]::RadioButton)
 $filters[$filters.Count - 2].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -225,9 +232,10 @@ $before = (Find-ById 'DumpSummary').Current.Name
 Invoke-Button (Find-ById 'ReadDumps')
 Wait-For 'The result of the dumps' 60 { (Get-Texts 60) -match 'DRIVER_IRQL' }
 Save-Screen 'crash-dumps'
-Write-Result 'Crash dumps' "Culprit: $culprit`nBefore: $before`n$(Get-Texts 60)"
-Remove-Item "$env:windir\Minidump\bench-test.dmp"
-if ((Get-Texts 60) -notmatch [regex]::Escape($culprit.Split(' ')[0])) { throw 'The driver was not named' }
+Write-Result 'Crash dumps' "Culprits: $culprit, $inbox`nBefore: $before`n$(Get-Texts 60)"
+Remove-Item "$env:windir\Minidump\bench-test-*.dmp"
+if ($culprit -and -not (Get-Texts 60).Contains($culprit)) { throw "$culprit was not named" }
+if ($inbox -and (Get-Texts 60).Contains($inbox)) { throw "$inbox was named although it belongs to Windows" }
 
 Show-Page 'performance'
 Invoke-Button (Find-ById 'RunTest')

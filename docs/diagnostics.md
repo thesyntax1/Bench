@@ -52,7 +52,7 @@ Windows mavi ekranda küçük bir döküm yazar. Bench, "Dökümleri incele" den
 
 1. Durdurma kodu, hatanın oluştuğu adresi veriyorsa o adresin ait olduğu sürücü **hatanın yeri** olarak gösterilir.
 2. Adres bir sürücüye ait değilse yığında adı geçen en çok 3 sürücü **ipucu** olarak gösterilir. Donanım, bellek ve disk kodlarında bu adım atlanır.
-3. Microsoft'un dosyaları sayılmaz: her çökmede yer alırlar ve nadiren nedendirler.
+3. Microsoft'un dosyaları sayılmaz: her çökmede yer alırlar ve nadiren nedendirler. Şirket adı taşımayan dosya, Windows'un bileşen deposuna (WinSxS) aitse Microsoft'un sayılır.
 
 Birden çok dökümde bir sürücünün öne çıkması için ya bir kez hatanın yerinde ya da en az 2 dökümün yığınında olması gerekir. En az 3 dökümde 3 farklı kod var ve ortak sürücü yoksa bellek testi önerilir. Sürücü dosyası o günden sonra değiştiyse veya silindiyse bu da yazılır. Sonuç kesin kanıt değildir: başka bir bileşen, suçlanan sürücünün belleğini bozmuş olabilir.
 

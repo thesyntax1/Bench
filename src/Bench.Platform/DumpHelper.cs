@@ -67,6 +67,32 @@ public static class DumpHelper
         return dumps;
     }
 
+    /// <summary>Every file of Windows is a second name (hard link) of the original in the component store.</summary>
+    public static unsafe bool BelongsToWindows(string path)
+    {
+        const int capacity = 1024;
+        const nint invalid = -1;
+        var store = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "WinSxS")[2..] + "\\";
+        var name = stackalloc char[capacity];
+        var length = (uint)capacity;
+        var find = Native.FindFirstFileName(path, 0, ref length, name);
+        if (find == invalid) return false;
+        try
+        {
+            do
+            {
+                if (new string(name).StartsWith(store, StringComparison.OrdinalIgnoreCase)) return true;
+                length = capacity;
+            }
+            while (Native.FindNextFileName(find, ref length, name));
+            return false;
+        }
+        finally
+        {
+            Native.FindClose(find);
+        }
+    }
+
     /// <summary>Finds the file of a driver by the bare name a dump contains.</summary>
     private sealed class DriverFiles
     {
@@ -116,7 +142,10 @@ public static class DumpHelper
             try
             {
                 var info = FileVersionInfo.GetVersionInfo(path);
-                return new DriverFile(info.CompanyName?.Trim() ?? "", info.FileDescription?.Trim() ?? "",
+                var company = info.CompanyName?.Trim() ?? "";
+                // A few files of Windows itself name no company.
+                if (company.Length == 0 && BelongsToWindows(path)) company = "Microsoft";
+                return new DriverFile(company, info.FileDescription?.Trim() ?? "",
                     info.FileMajorPart + info.FileMinorPart + info.FileBuildPart + info.FilePrivatePart == 0 ? "" : $"{info.FileMajorPart}.{info.FileMinorPart}.{info.FileBuildPart}.{info.FilePrivatePart}", ReadStamp(path));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

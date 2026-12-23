@@ -887,6 +887,7 @@
   "dump.reading": "Dökümler okunuyor…",
   "dump.never": "Dökümler henüz incelenmedi.",
   "dump.disabled": "Windows çökme dökümü tutmayacak şekilde ayarlanmış. Sistem > Hakkında > Gelişmiş sistem ayarları > Başlangıç ve Kurtarma bölümünde \"Küçük bellek dökümü\"nü seç.",
+  "dump.summary.one": "Çökmeyle en güçlü bağlantı: {0}",
   "dump.summary.driver": "{0} sürücüsü {2} dökümün {1} tanesinde öne çıkıyor",
   "dump.summary.memory": "Her çökmenin kodu farklı ve ortak sürücü yok: belleği (RAM) sına",
   "dump.summary.none": "{0} döküm incelendi, belirgin bir ortak sürücü yok",

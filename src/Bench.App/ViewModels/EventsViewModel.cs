@@ -78,7 +78,7 @@ public sealed class EventsViewModel : PageViewModel
         var dumps = Services.Diagnostics.Facts?.Dumps ?? [];
         Dumps = dumps.Select(d => new DumpRow(Format.DateTime(d.Time), d.CodeName, string.Join(Environment.NewLine, d.Suspects.Select(s => s.Describe())), d.Why, d.Suggestion)).ToList();
         DumpSummary = dumps.Count == 0 ? Loc.T(Services.Dumps.Records ? "dump.never" : "dump.disabled")
-            : CrashAnalyzer.Common(dumps) is { } common ? Loc.T("dump.summary.driver", common.Suspect.Driver, common.Dumps, common.Total)
+            : CrashAnalyzer.Common(dumps) is { } common ? dumps.Count == 1 ? Loc.T("dump.summary.one", common.Suspect.Driver) : Loc.T("dump.summary.driver", common.Suspect.Driver, common.Dumps, common.Total)
             : Loc.T(CrashAnalyzer.SuggestsMemory(dumps) ? "dump.summary.memory" : "dump.summary.none", dumps.Count);
     }
 
