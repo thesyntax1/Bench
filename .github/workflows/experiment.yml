@@ -1,0 +1,43 @@
+name: Experiment
+on:
+  push:
+    branches: ["arena/051c015c-bench"]
+    paths: [".github/workflows/experiment.yml"]
+jobs:
+  repair:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - shell: pwsh
+        run: |
+          function Note($t, $x) { $x = "$x"; if ($x.Length -gt 3500) { $x = $x.Substring(0,1500) + "`n...`n" + $x.Substring($x.Length-1900) }; Write-Host "::notice title=$t::$($x.Replace('%','%25').Replace("`r",'').Replace("`n",'%0A'))" }
+          function RunTool($exe, $arg) {
+            $c = [Diagnostics.Stopwatch]::StartNew()
+            $i = [Diagnostics.ProcessStartInfo]::new($exe, $arg); $i.RedirectStandardOutput = $true; $i.UseShellExecute = $false; $i.CreateNoWindow = $true
+            $p = [Diagnostics.Process]::Start($i); $ms = [IO.MemoryStream]::new(); $b = [byte[]]::new(4096); $times = @()
+            while (($n = $p.StandardOutput.BaseStream.Read($b,0,4096)) -gt 0) { $ms.Write($b,0,$n); $times += "$([int]$c.Elapsed.TotalSeconds)s:$n" }
+            $p.WaitForExit(); $bytes = $ms.ToArray()
+            $head = [Convert]::ToHexString($bytes, 0, [Math]::Min(40, $bytes.Length))
+            $text = if ($bytes.Length -gt 3 -and ($bytes[1] -eq 0 -or $bytes[3] -eq 0)) { [Text.Encoding]::Unicode.GetString($bytes) } else { [Text.Encoding]::UTF8.GetString($bytes) }
+            $text = ($text -replace '[\r\n\0]+', "`n") -split "`n" | Where-Object { $_.Trim() }
+            "exit=$($p.ExitCode) sec=$([int]$c.Elapsed.TotalSeconds) reads=$($times.Count) first=$($times[0..5] -join ',') head=$head`n" + (($text | Select-Object -First 5) -join "`n") + "`n..`n" + (($text | Select-Object -Last 6) -join "`n")
+          }
+          function Cbs($since) { (Get-Content C:\Windows\Logs\CBS\CBS.log | Where-Object { $_ -match '\[SR\]' -and $_.Substring(0,19) -ge $since } | Where-Object { $_ -notmatch 'Verifying \d+|Verify complete|Beginning Verify' } | Select-Object -First 14) -join "`n" }
+          $out = @()
+          $t = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+          Note 'sfc clean' ((RunTool sfc.exe '/verifyonly') + "`nCBS:`n" + (Cbs $t))
+          # A: only the System32 link differs, the store copy is intact
+          $f = 'C:\Windows\System32\find.exe'; takeown /f $f | Out-Null; icacls $f /grant 'Administrators:F' | Out-Null
+          Remove-Item $f -Force; Set-Content $f 'broken'
+          $t = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+          Note 'sfc A verifyonly' ((RunTool sfc.exe '/verifyonly') + "`nCBS:`n" + (Cbs $t))
+          Start-Sleep 2; $t = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+          Note 'sfc A scannow' ((RunTool sfc.exe '/scannow') + "`nCBS:`n" + (Cbs $t) + "`nsize now " + (Get-Item $f).Length)
+          # B: written in place, so the store copy is damaged too
+          $f = 'C:\Windows\System32\msinfo32.exe'; takeown /f $f | Out-Null; icacls $f /grant 'Administrators:F' | Out-Null
+          [IO.File]::WriteAllText($f, 'broken')
+          Start-Sleep 2; $t = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+          Note 'sfc B scannow' ((RunTool sfc.exe '/scannow') + "`nCBS:`n" + (Cbs $t))
+          Note 'dism scan B' (RunTool dism.exe '/English /Online /Cleanup-Image /ScanHealth')
+          Note 'chkdsk C' (RunTool chkdsk.exe 'C: /scan')
+          Get-ChildItem C:\Windows\System32\dismapi.dll | ForEach-Object { Note 'dismapi' $_.VersionInfo.FileVersion }
