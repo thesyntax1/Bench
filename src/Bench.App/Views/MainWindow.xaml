@@ -19,6 +19,9 @@
     <DataTemplate DataType="{x:Type vm:RepairViewModel}"><v:RepairView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:ActionsViewModel}"><v:ActionsView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:ReportViewModel}"><v:ReportView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:FreezesViewModel}"><v:FreezesView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:PerformanceViewModel}"><v:PerformanceView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:CompareViewModel}"><v:CompareView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView /></DataTemplate>
   </Window.Resources>
   <Grid>

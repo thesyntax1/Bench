@@ -34,12 +34,15 @@ public sealed class MainViewModel : ObservableObject, IShell
         [
             new("overview", Loc.T("nav.overview"), "Icon.Overview", overview),
             new("health", Loc.T("nav.health"), "Icon.Health", new HealthViewModel(services, this)),
+            new("performance", Loc.T("nav.performance"), "Icon.Performance", new PerformanceViewModel(services, this)),
             new("storage", Loc.T("nav.storage"), "Icon.Storage", new StorageViewModel(services, this)),
             new("startup", Loc.T("nav.startup"), "Icon.Startup", new StartupViewModel(services, this)),
             new("processes", Loc.T("nav.processes"), "Icon.Processes", new ProcessesViewModel(services, this)),
             new("events", Loc.T("nav.events"), "Icon.Events", new EventsViewModel(services, this)),
+            new("freezes", Loc.T("nav.freezes"), "Icon.Freezes", new FreezesViewModel(services, this)),
             new("network", Loc.T("nav.network"), "Icon.Network", new NetworkViewModel(services, this)),
             new("repair", Loc.T("nav.repair"), "Icon.Repair", new RepairViewModel(services, this)),
+            new("compare", Loc.T("nav.compare"), "Icon.Compare", new CompareViewModel(services, this)),
             new("actions", Loc.T("nav.actions"), "Icon.Actions", new ActionsViewModel(services, this)),
             new("report", Loc.T("nav.report"), "Icon.Report", new ReportViewModel(services, this)),
             new("settings", Loc.T("nav.settings"), "Icon.Settings", new SettingsViewModel(services, this)),
@@ -103,6 +106,7 @@ public sealed class MainViewModel : ObservableObject, IShell
     {
         _services.Monitor.Updated -= OnMonitorUpdated;
         _services.Diagnostics.Refreshed -= OnRefreshed;
+        foreach (var item in Items) item.Page.Detach();
         _noticeTimer.Stop();
     }
 

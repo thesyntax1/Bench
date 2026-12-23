@@ -25,6 +25,8 @@ public static class ReportService
             Startup = services.Diagnostics.StartupItems(),
             Incidents = facts.Incidents,
             Changes = facts.Changes,
+            Freezes = facts.Freezes,
+            Performances = facts.Performances,
             Actions = services.Journal.Read(50),
         };
         return json ? ReportBuilder.ToJson(data, hideIdentity) : ReportBuilder.ToHtml(data, hideIdentity);

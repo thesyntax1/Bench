@@ -79,7 +79,7 @@ public sealed unsafe class ProcessProbe : IProcessProbe
                     p.ReadTransferCount,
                     p.WriteTransferCount,
                     (int)p.HandleCount,
-                    (int)p.NumberOfThreads));
+                    (int)p.NumberOfThreads) { HardFaults = p.HardFaultCount });
             }
 
             if (p.NextEntryOffset == 0) return samples;

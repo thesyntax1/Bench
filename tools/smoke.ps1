@@ -14,6 +14,8 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 
+# The pages in the order of the navigation.
+$ids = [Collections.Generic.List[string]]('overview', 'health', 'performance', 'storage', 'startup', 'processes', 'events', 'freezes', 'network', 'repair', 'compare', 'actions', 'report', 'settings')
 $screens = Join-Path (Get-Location) 'artifacts\screens'
 $folder = Join-Path $env:ProgramFiles 'Bench'
 $log = Join-Path $env:LOCALAPPDATA 'Bench\bench.log'
@@ -57,13 +59,26 @@ function Find-ById([string]$Id) {
     $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
 }
 
+function Show-Page([string]$Id) {
+    $pages[$ids.IndexOf($Id)].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Seconds 1
+}
+
+function Wait-For([string]$What, [int]$Seconds, [scriptblock]$Condition) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while (-not (& $Condition)) {
+        if ($clock.Elapsed.TotalSeconds -gt $Seconds) { throw "$What did not happen within $Seconds s. $(Get-Texts)" }
+        Start-Sleep -Seconds 1
+    }
+}
+
 function Invoke-Button($Button) {
     if (-not $Button) { throw 'A button is missing' }
     $Button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
 function Get-Texts([int]$Count = 40) {
-    (Find-All $window ([Windows.Automation.ControlType]::Text) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Skip 11 -First $Count) -join ' | '
+    (Find-All $window ([Windows.Automation.ControlType]::Text) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Skip $ids.Count -First $Count) -join ' | '
 }
 
 # The elevated helper is a second Bench process and ends together with its job.
@@ -113,17 +128,17 @@ Start-Sleep -Seconds 15
 $window = [Windows.Automation.AutomationElement]::FromHandle($bench.MainWindowHandle)
 $list = (Find-All $window ([Windows.Automation.ControlType]::List))[0]
 $pages = Find-All $list ([Windows.Automation.ControlType]::ListItem)
-if ($pages.Count -ne 11) { throw "Expected 11 pages, found $($pages.Count)" }
+if ($pages.Count -ne $ids.Count) { throw "Expected $($ids.Count) pages, found $($pages.Count)" }
 $texts = for ($i = 0; $i -lt $pages.Count; $i++) {
     $pages[$i].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Start-Sleep -Seconds 4
-    Save-Screen "page-$($i + 1)"
-    if ($i -eq 5) {
+    Save-Screen "page-$($i + 1)-$($ids[$i])"
+    if ($ids[$i] -eq 'events') {
         # The last filter of the error history lists what changed on this PC.
         $filters = Find-All $window ([Windows.Automation.ControlType]::RadioButton)
         $filters[$filters.Count - 1].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
         Start-Sleep -Seconds 1
-        Save-Screen 'page-6-changes'
+        Save-Screen 'page-events-changes'
     }
 
     $shown = Find-All $window ([Windows.Automation.ControlType]::Text) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Skip $pages.Count -First 40
@@ -131,9 +146,41 @@ $texts = for ($i = 0; $i -lt $pages.Count; $i++) {
 }
 Write-Result 'Pages' ($texts -join "`n")
 
+# A window that stops reacting has to be noticed and explained without any help.
+$hang = 'Add-Type -AssemblyName System.Windows.Forms; $f = [Windows.Forms.Form]::new(); $f.Text = "Hang"; $f.Add_Shown({ [Threading.Thread]::Sleep(16000); $f.Close() }); $f.ShowDialog()'
+Start-Process powershell.exe '-NoProfile', '-WindowStyle', 'Hidden', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($hang))) -Wait
+Show-Page 'freezes'
+Wait-For 'A record of the frozen window' 20 { (Get-Texts 60) -match 'powershell' }
+Save-Screen 'freeze-noticed'
+Write-Result 'Freeze noticed' (Get-Texts 60)
+Invoke-Button (Find-ById 'ReportFreeze')
+Wait-For 'A record of the reported freeze' 30 { (Get-Texts 60) -match 'Reported by you|Sen bildirdin' }
+Save-Screen 'freeze-reported'
+Write-Result 'Freeze reported' (Get-Texts 60)
+
+Show-Page 'performance'
+Invoke-Button (Find-ById 'RunTest')
+Start-Sleep -Seconds 3
+Save-Screen 'performance-running'
+Wait-For 'The end of the performance test' 180 { (Find-ById 'RunTest').Current.IsEnabled }
+Start-Sleep -Seconds 1
+Save-Screen 'performance-done'
+$texts = Get-Texts 70
+Write-Result 'Performance' $texts
+if ($texts -notmatch 'steps/s|ad.m/sn') { throw 'The performance test gave no result' }
+if (Get-ChildItem "$env:LOCALAPPDATA\Bench\bench-test-*") { throw 'The performance test left its file behind' }
+
+Show-Page 'compare'
+Invoke-Button (Find-ById 'CompareStart')
+Wait-For 'The first measurement' 240 { Find-ById 'CompareFinish' }
+Save-Screen 'compare-open'
+Invoke-Button (Find-ById 'CompareFinish')
+Wait-For 'The second measurement' 240 { Find-ById 'CompareSummary' }
+Save-Screen 'compare-done'
+Write-Result 'Comparison' (Get-Texts 90)
+
 if ($Repair) {
-    $pages[7].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    Start-Sleep -Seconds 1
+    Show-Page 'repair'
     Invoke-Button (Find-ById 'CheckWindows')
     if ((Wait-Job 'check' 20) -notmatch 'find\.exe') { throw 'The damaged file was not found' }
 
@@ -152,7 +199,7 @@ if ($Repair) {
     if (-not (Find-ById 'Check C:')) { throw 'An unchanged drive disappeared for screen readers' }
 }
 
-$pages[0].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Show-Page 'overview'
 Write-Result 'Cost with the window open' (& "$PSScriptRoot\measure.ps1" -Seconds $MeasureSeconds | Format-List | Out-String)
 
 $bench.Refresh()

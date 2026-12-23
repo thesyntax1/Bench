@@ -162,7 +162,21 @@ public partial class App : Application
     private void GoToTray()
     {
         _services!.Monitor.IsActive = false;
-        _tray ??= new TrayIcon(ShowWindow, Shutdown);
+        _tray ??= new TrayIcon(ShowWindow, ReportFreeze, Shutdown);
+    }
+
+    /// <summary>From the notification area, so the answer comes as a notification too.</summary>
+    private async void ReportFreeze()
+    {
+        try
+        {
+            var record = await _services!.Freezes.ReportAsync();
+            _tray?.Notify(record?.Title ?? Loc.T("nav.freezes"), record is null ? Loc.T("freeze.toosoon") : record.Clues.Count > 0 ? record.Clues[0].Why : Loc.T("freeze.none.why"), warning: false);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Freeze report failed", ex);
+        }
     }
 
     /// <summary>Texts are resolved when a view is created, so a new language needs a new window.</summary>

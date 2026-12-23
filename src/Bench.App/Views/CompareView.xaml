@@ -1,0 +1,125 @@
+<UserControl x:Class="Bench.App.Views.CompareView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:i="clr-namespace:Bench.App.Infrastructure">
+  <UserControl.Resources>
+    <Style x:Key="Verdict" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Verdict}" Value="Better"><Setter Property="Foreground" Value="{DynamicResource Good}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+        <DataTrigger Binding="{Binding Verdict}" Value="Worse"><Setter Property="Foreground" Value="{DynamicResource Bad}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel MaxWidth="1040" Margin="36,30,36,36">
+      <TextBlock Text="{i:T nav.compare}" Style="{StaticResource PageTitle}" />
+      <TextBlock Text="{i:T compare.intro}" Style="{StaticResource MutedText}" MaxWidth="680" HorizontalAlignment="Left" Margin="0,8,0,0" />
+
+      <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+        <Grid>
+          <DockPanel Visibility="{Binding IsMeasuring, Converter={StaticResource VisibleWhen}}">
+            <Button DockPanel.Dock="Right" Content="{i:T common.stop}" Command="{Binding Stop}" />
+            <StackPanel>
+              <TextBlock Text="{Binding Stage}" Style="{StaticResource Body}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+              <TextBlock Text="{i:T perf.wait}" Style="{StaticResource MutedText}" Margin="0,2,16,0" />
+            </StackPanel>
+          </DockPanel>
+          <Grid Visibility="{Binding IsMeasuring, Converter={StaticResource VisibleWhen}, ConverterParameter=not}">
+            <StackPanel Visibility="{Binding Open, Converter={StaticResource VisibleWhen}, ConverterParameter=not}">
+              <TextBlock Text="{i:T compare.step1}" Style="{StaticResource SectionTitle}" />
+              <TextBlock Text="{i:T compare.step1.why}" Style="{StaticResource MutedText}" Margin="0,4,0,12" />
+              <TextBlock Text="{i:T compare.title}" Style="{StaticResource ColumnHeader}" Margin="0,0,0,4" />
+              <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MaxLength="80" MaxWidth="480" HorizontalAlignment="Left" Width="480" AutomationProperties.Name="{i:T compare.title}" />
+              <CheckBox Content="{i:T compare.withtest}" IsChecked="{Binding WithTest}" Margin="0,12,0,14" />
+              <Button Content="{i:T compare.start}" Command="{Binding Start}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" AutomationProperties.AutomationId="CompareStart" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding Open, Converter={StaticResource VisibleWhen}}">
+              <TextBlock Text="{Binding OpenText}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
+              <TextBlock Text="{i:T compare.step2.why}" Style="{StaticResource MutedText}" Margin="0,4,0,14" />
+              <StackPanel Orientation="Horizontal">
+                <Button Content="{i:T compare.finish}" Command="{Binding Finish}" Style="{StaticResource PrimaryButton}" AutomationProperties.AutomationId="CompareFinish" />
+                <Button Content="{i:T compare.discard}" Command="{Binding Discard}" Margin="8,0,0,0" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+
+      <StackPanel Margin="0,30,0,0" Visibility="{Binding Cases, Converter={StaticResource VisibleWhen}}">
+        <ComboBox ItemsSource="{Binding Cases}" SelectedItem="{Binding Selected}" HorizontalAlignment="Left" Width="480" AutomationProperties.Name="{i:T compare.cases}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate><TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Title, Mode=OneWay}" /> · <Run Text="{Binding Period, Mode=OneWay}" /></TextBlock></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Text="{Binding Summary}" Style="{StaticResource SectionTitle}" FontSize="18" Margin="0,20,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="CompareSummary" />
+
+        <ItemsControl ItemsSource="{Binding Results}" Focusable="False" Margin="0,12,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Style="{StaticResource Rule}" Padding="0,10">
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="190" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                  <TextBlock Text="{Binding Kind}" Style="{StaticResource Verdict}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Title}" Style="{StaticResource Body}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Grid Margin="0,24,0,4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="150" /><ColumnDefinition Width="150" /><ColumnDefinition Width="180" /></Grid.ColumnDefinitions>
+          <TextBlock Text="{i:T compare.measurements}" Style="{StaticResource ColumnHeader}" />
+          <TextBlock Grid.Column="1" Text="{i:T compare.before}" Style="{StaticResource ColumnHeader}" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="2" Text="{i:T compare.after}" Style="{StaticResource ColumnHeader}" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="3" Text="{i:T compare.change}" Style="{StaticResource ColumnHeader}" HorizontalAlignment="Right" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Style="{StaticResource Rule}" Padding="0,9">
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="150" /><ColumnDefinition Width="150" /><ColumnDefinition Width="180" /></Grid.ColumnDefinitions>
+                  <TextBlock Text="{Binding Label}" Style="{StaticResource Body}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Before}" Style="{StaticResource Number}" />
+                  <TextBlock Grid.Column="2" Text="{Binding After}" Style="{StaticResource Number}" FontWeight="SemiBold" />
+                  <TextBlock Grid.Column="3" Text="{Binding Change}" Style="{StaticResource Verdict}" TextAlignment="Right" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{i:T compare.fair}" Style="{StaticResource MutedText}" FontSize="12" MaxWidth="760" HorizontalAlignment="Left" Margin="0,10,0,0" />
+
+        <StackPanel Visibility="{Binding Work, Converter={StaticResource VisibleWhen}}">
+          <TextBlock Text="{i:T compare.work}" Style="{StaticResource SectionTitle}" Margin="0,26,0,6" />
+          <ItemsControl ItemsSource="{Binding Work}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource Rule}" Padding="0,8">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" Style="{StaticResource MutedText}" Margin="16,0,0,0" />
+                    <TextBlock Text="{Binding Text}" Style="{StaticResource Body}" />
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <TextBlock Text="{i:T compare.report}" Style="{StaticResource SectionTitle}" Margin="0,30,0,2" />
+        <TextBlock Text="{i:T compare.report.why}" Style="{StaticResource MutedText}" Margin="0,0,0,12" />
+        <TextBlock Text="{i:T compare.preparedby}" Style="{StaticResource ColumnHeader}" Margin="0,0,0,4" />
+        <TextBox Text="{Binding PreparedBy}" MaxLength="100" Width="480" HorizontalAlignment="Left" AutomationProperties.Name="{i:T compare.preparedby}" />
+        <TextBlock Text="{i:T compare.note}" Style="{StaticResource ColumnHeader}" Margin="0,12,0,4" />
+        <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MaxLength="2000" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" Width="480" HorizontalAlignment="Left" VerticalContentAlignment="Top" AutomationProperties.Name="{i:T compare.note}" />
+        <CheckBox Content="{i:T compare.showname}" IsChecked="{Binding ShowName}" Margin="0,12,0,14" />
+        <StackPanel Orientation="Horizontal">
+          <Button Content="{i:T compare.save}" Command="{Binding SaveReport}" Style="{StaticResource PrimaryButton}" AutomationProperties.AutomationId="CompareSave" />
+          <Button Content="{i:T compare.delete}" Command="{Binding Delete}" Margin="8,0,0,0" />
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

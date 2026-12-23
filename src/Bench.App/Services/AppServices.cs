@@ -3,11 +3,14 @@ using System.IO;
 using System.Reflection;
 using Bench.Core.Actions;
 using Bench.Core.Changes;
+using Bench.Core.Comparison;
 using Bench.Core.Data;
 using Bench.Core.Diagnostics;
 using Bench.Core.Events;
+using Bench.Core.Freezes;
 using Bench.Core.Machine;
 using Bench.Core.Network;
+using Bench.Core.Performance;
 using Bench.Core.Processes;
 using Bench.Core.Repair;
 using Bench.Core.Startup;
@@ -20,7 +23,7 @@ public sealed class AppServices : IDisposable
 {
     public AppServices(
         string dataFolder, ISystemProbe system, IProcessProbe processes, IStartupStore startup, IEventSource events,
-        IInventoryProbe inventory, INetworkProbe network, IRepairService repair, IRecycleBin recycleBin, IReadOnlyList<CleanupTarget> cleanupTargets)
+        IInventoryProbe inventory, INetworkProbe network, IActivityProbe activity, IPerformanceProbe performance, IRepairService repair, IRecycleBin recycleBin, IReadOnlyList<CleanupTarget> cleanupTargets)
     {
         DataFolder = dataFolder;
         var database = new BenchDatabase(Path.Combine(dataFolder, "bench.db"));
@@ -34,9 +37,12 @@ public sealed class AppServices : IDisposable
         Settings = new AppSettings(settings);
         Journal = new ActionJournal(database);
         Cleanup = new CleanupService(database, Journal, Path.Combine(dataFolder, "Quarantine"), cleanupTargets);
-        Monitor = new MonitorService(system, processes, Metrics);
+        Freezes = new FreezeService(activity, events, new RecordStore<FreezeRecord>(database, FreezeRecord.Kind), Settings);
+        Performance = new PerformanceService(performance, new RecordStore<PerformanceResult>(database, PerformanceResult.Kind), Freezes);
+        Monitor = new MonitorService(system, processes, Metrics, Freezes);
         var repairs = new RepairHistory(settings);
-        Diagnostics = new DiagnosticsService(system, startup, events, new BootStore(database), new ChangeTracker(database, inventory), repairs, Monitor);
+        Diagnostics = new DiagnosticsService(system, startup, events, new BootStore(database), new ChangeTracker(database, inventory), repairs, Freezes, Performance, Monitor);
+        Comparisons = new ComparisonService(new RecordStore<ComparisonCase>(database, ComparisonCase.Kind), Diagnostics, Monitor, Performance, Journal);
         Repairs = new RepairSession(repair, repairs, Journal, Diagnostics);
         Alerts = new AlertPolicy(settings);
     }
@@ -56,13 +62,16 @@ public sealed class AppServices : IDisposable
     public AppSettings Settings { get; }
     public ActionJournal Journal { get; }
     public CleanupService Cleanup { get; }
+    public FreezeService Freezes { get; }
+    public PerformanceService Performance { get; }
+    public ComparisonService Comparisons { get; }
     public MonitorService Monitor { get; }
     public DiagnosticsService Diagnostics { get; }
     public RepairSession Repairs { get; }
     public AlertPolicy Alerts { get; }
 
     public static AppServices CreateDefault() => new(DefaultDataFolder, new SystemProbe(), new ProcessProbe(), new StartupStore(),
-        new EventSource(), new InventoryProbe(new StartupStore()), new NetworkProbe(), new RepairService(), new RecycleBin(), CleanupService.DefaultTargets());
+        new EventSource(), new InventoryProbe(new StartupStore()), new NetworkProbe(), new ActivityProbe(), new PerformanceProbe(), new RepairService(), new RecycleBin(), CleanupService.DefaultTargets());
 
     public void Dispose() => Monitor.Dispose();
 

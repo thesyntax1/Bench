@@ -1,7 +1,9 @@
 using Bench.Core.Changes;
 using Bench.Core.Events;
+using Bench.Core.Freezes;
 using Bench.Core.Localization;
 using Bench.Core.Machine;
+using Bench.Core.Performance;
 using Bench.Core.Processes;
 using Bench.Core.Repair;
 using Bench.Core.Startup;
@@ -26,6 +28,8 @@ public sealed record DiagnosticInput
 
     /// <summary>Latest results of the repair page, by drive; the empty key is Windows itself.</summary>
     public IReadOnlyDictionary<string, RepairRecord> Repairs { get; init; } = new Dictionary<string, RepairRecord>();
+    public IReadOnlyList<FreezeRecord> Freezes { get; init; } = [];
+    public IReadOnlyList<PerformanceResult> Performances { get; init; } = [];
     public IReadOnlyList<(ProcessGroup Group, IReadOnlyList<ProcessInsight> Insights)> Processes { get; init; } = [];
 }
 
@@ -47,6 +51,8 @@ public static class DiagnosticEngine
         BatteryWear(input, findings);
         Crashes(input, findings);
         Damage(input, findings);
+        RepeatedFreezes(input, findings);
+        LostSpeed(input, findings);
         StartupLoad(input, findings);
         BootTrend(input, findings);
         BusyProcesses(input, findings);
@@ -179,6 +185,27 @@ public static class DiagnosticEngine
                 Loc.T($"finding.damage.{key}.title", volume), Loc.T($"finding.damage.{key}.why"), Loc.T($"finding.damage.{key}.do"),
                 Evidence(("evidence.checked", Format.DateTime(record.Time)), ("evidence.files", string.Join(", ", files.Take(4).Select(Path.GetFileName)))), FindingTarget.Repair));
         }
+    }
+
+    private static void RepeatedFreezes(DiagnosticInput input, List<Finding> findings)
+    {
+        foreach (var group in input.Freezes.Where(f => f.Key.Length > 0 && input.Now - f.Time <= TimeSpan.FromDays(7)).GroupBy(f => f.Key).Where(g => g.Count() >= 3))
+        {
+            var last = group.MaxBy(f => f.Time)!;
+            findings.Add(new Finding("freeze." + group.Key.ToLowerInvariant(), FindingSeverity.Attention, Loc.T("finding.freeze.title", group.Count()),
+                last.Clues[0].Why, last.Clues[0].Suggestion,
+                Evidence(("evidence.cause", last.Title), ("evidence.last", Format.DateTime(last.Time))), FindingTarget.Freezes));
+        }
+    }
+
+    private static void LostSpeed(DiagnosticInput input, List<Finding> findings)
+    {
+        var slower = PerformanceAnalyzer.Declined(input.Performances);
+        if (slower.Count == 0) return;
+        var disk = slower.Any(m => PerformanceAnalyzer.IsDisk(m.Metric));
+        findings.Add(new Finding("performance", FindingSeverity.Attention, Loc.T("finding.slower.title"), Loc.T("finding.slower.why"),
+            Loc.T(disk ? "finding.slower.do.disk" : "finding.slower.do.cpu"),
+            slower.Select(m => new KeyValuePair<string, string>(m.Name, Loc.T("finding.slower.change", m.BaselineText, m.Text, Format.Percent(-m.ChangePercent!.Value)))).ToList(), FindingTarget.Performance));
     }
 
     private static void StartupLoad(DiagnosticInput input, List<Finding> findings)

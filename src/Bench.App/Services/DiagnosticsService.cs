@@ -2,7 +2,9 @@ using Bench.Core.Changes;
 using Bench.Core.Data;
 using Bench.Core.Diagnostics;
 using Bench.Core.Events;
+using Bench.Core.Freezes;
 using Bench.Core.Machine;
+using Bench.Core.Performance;
 using Bench.Core.Processes;
 using Bench.Core.Repair;
 using Bench.Core.Startup;
@@ -21,10 +23,13 @@ public sealed record MachineFacts(
     DateTimeOffset? IncidentsSince,
     IReadOnlyList<SystemChange> Changes,
     IReadOnlyDictionary<string, RepairRecord> Repairs,
+    IReadOnlyList<FreezeRecord> Freezes,
+    IReadOnlyList<PerformanceResult> Performances,
     DateTimeOffset Taken);
 
 public sealed class DiagnosticsService(
-    ISystemProbe system, IStartupStore startup, IEventSource events, BootStore boots, ChangeTracker changes, RepairHistory repairs, MonitorService monitor)
+    ISystemProbe system, IStartupStore startup, IEventSource events, BootStore boots, ChangeTracker changes, RepairHistory repairs,
+    FreezeService freezes, PerformanceService performances, MonitorService monitor)
 {
     public static readonly TimeSpan IncidentWindow = TimeSpan.FromDays(30);
     private static readonly TimeSpan FirstReadingLimit = TimeSpan.FromSeconds(5);
@@ -75,6 +80,8 @@ public sealed class DiagnosticsService(
             IncidentsSince = facts.IncidentsSince,
             Changes = facts.Changes,
             Repairs = facts.Repairs,
+            Freezes = facts.Freezes,
+            Performances = facts.Performances,
             Processes = monitor.Groups().Select(g => (g, Explain(g))).ToList(),
         });
     }
@@ -87,7 +94,8 @@ public sealed class DiagnosticsService(
         var volumes = Try(system.GetVolumes, []);
         return new MachineFacts(system.GetSystemInfo(), volumes, Try(system.GetHardware, HardwareSnapshot.Unavailable),
             Try(startup.Read, []), performance, Try(() => ReadBoots(performance), []), incidents, since,
-            Try(ReadChanges, []), Try(() => ReadRepairs(volumes), new Dictionary<string, RepairRecord>()), DateTimeOffset.Now);
+            Try(ReadChanges, []), Try(() => ReadRepairs(volumes), new Dictionary<string, RepairRecord>()),
+            Try(freezes.Read, []), Try(performances.Read, []), DateTimeOffset.Now);
     }
 
     private IReadOnlyList<BootRecord> ReadBoots(BootPerformance performance)

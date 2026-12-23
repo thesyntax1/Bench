@@ -17,13 +17,15 @@ public sealed class TrayIcon : IDisposable
 
     private readonly HwndSource _window;
     private readonly Action _open;
+    private readonly Action _froze;
     private readonly Action _exit;
     private readonly int _taskbarCreated;
     private NotifyIconData _data;
 
-    public TrayIcon(Action open, Action exit)
+    public TrayIcon(Action open, Action froze, Action exit)
     {
         _open = open;
+        _froze = froze;
         _exit = exit;
         _window = new HwndSource(new HwndSourceParameters("BenchTray") { Width = 0, Height = 0, WindowStyle = 0 });
         _window.AddHook(OnMessage);
@@ -84,6 +86,7 @@ public sealed class TrayIcon : IDisposable
         const uint text = 0, returnCommand = 0x0100;
         var menu = CreatePopupMenu();
         AppendMenu(menu, text, 1, Loc.T("tray.open"));
+        AppendMenu(menu, text, 3, Loc.T("freeze.report"));
         AppendMenu(menu, text, 2, Loc.T("tray.exit"));
         GetCursorPos(out var point);
         // Without taking the foreground the menu would stay open after clicking elsewhere.
@@ -91,6 +94,7 @@ public sealed class TrayIcon : IDisposable
         var command = TrackPopupMenu(menu, returnCommand, point.X, point.Y, 0, _window.Handle, 0);
         DestroyMenu(menu);
         if (command == 1) _open();
+        if (command == 3) _froze();
         if (command == 2) _exit();
     }
 

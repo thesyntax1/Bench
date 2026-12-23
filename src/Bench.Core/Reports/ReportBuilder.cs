@@ -8,8 +8,10 @@ using Bench.Core.Actions;
 using Bench.Core.Changes;
 using Bench.Core.Diagnostics;
 using Bench.Core.Events;
+using Bench.Core.Freezes;
 using Bench.Core.Localization;
 using Bench.Core.Machine;
+using Bench.Core.Performance;
 using Bench.Core.Processes;
 using Bench.Core.Startup;
 
@@ -28,6 +30,8 @@ public sealed record ReportData
     public IReadOnlyList<StartupItem> Startup { get; init; } = [];
     public IReadOnlyList<Incident>? Incidents { get; init; }
     public IReadOnlyList<SystemChange> Changes { get; init; } = [];
+    public IReadOnlyList<FreezeRecord> Freezes { get; init; } = [];
+    public IReadOnlyList<PerformanceResult> Performances { get; init; } = [];
     public IReadOnlyList<ActionRecord> Actions { get; init; } = [];
 }
 
@@ -54,8 +58,10 @@ public static class ReportBuilder
         Startup = data.Startup.Select(s => new { s.Entry.DisplayName, s.Entry.Source, s.Entry.Command, s.Entry.IsEnabled, Impact = s.Impact.Level, s.Impact.Evidence }),
         data.Incidents,
         Changes = data.Changes.Select(c => new { c.Kind, c.Type, c.Name, c.OldVersion, c.NewVersion, c.When.From, c.When.To }),
+        Freezes = data.Freezes.Take(50).Select(f => new { f.Time, f.Trigger, f.Seconds, Clues = f.Clues.Select(c => new { c.Cause, c.App, c.Value, c.Seconds, Text = c.Why }) }),
+        Performances = data.Performances.Take(50),
         Actions = data.Actions.Select(a => new { a.Created, a.Kind, Title = a.Describe(), a.State, a.Bytes }),
-    }, JsonOptions), data, hideIdentity, JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode);
+    }, JsonOptions), data.System.MachineName, hideIdentity, JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode);
 
     public static string ToHtml(ReportData d, bool hideIdentity)
     {
@@ -118,6 +124,21 @@ public static class ReportBuilder
             Table(b, ["report.col.time", "report.col.change"], d.Changes.Take(100).Select(c => new[] { c.DescribeTime(), c.Describe() }));
         }
 
+        if (d.Freezes.Count > 0)
+        {
+            Section(b, "nav.freezes");
+            Table(b, ["report.col.time", "report.col.event", "report.col.explanation"],
+                d.Freezes.Take(50).Select(f => new[] { Format.DateTime(f.Time), f.Title, f.Clues.Count > 0 ? f.Clues[0].Why : Loc.T("freeze.none.why") }));
+        }
+
+        if (d.Performances.MaxBy(p => p.Time) is { } speed)
+        {
+            Section(b, "nav.performance");
+            b.Append($"<p class=\"muted\">{E(Loc.T("perf.measured", Format.DateTime(speed.Time), speed.Drive))}</p>");
+            Table(b, ["report.col.metric", "report.col.value", "report.col.baseline"],
+                PerformanceAnalyzer.Compare(speed, d.Performances).Select(m => new[] { m.Name, m.Text, m.BaselineText }));
+        }
+
         if (d.Actions.Count > 0)
         {
             Section(b, "report.actions");
@@ -126,18 +147,18 @@ public static class ReportBuilder
         }
 
         b.Append($"<footer>{E(Loc.T("report.footer", d.AppVersion))}</footer></main></body></html>");
-        return Redact(b.ToString(), d, hideIdentity, WebUtility.HtmlEncode);
+        return Redact(b.ToString(), d.System.MachineName, hideIdentity, WebUtility.HtmlEncode);
     }
 
     /// <summary>
     /// Masks the PC name and the account folder in paths. Names are only replaced as whole words or path
     /// segments; a plain text replacement would damage ordinary words when the user name is short.
     /// </summary>
-    private static string Redact(string text, ReportData data, bool hide, Func<string, string?> encode)
+    internal static string Redact(string text, string machineName, bool hide, Func<string, string?> encode)
     {
         if (!hide) return text;
         text = UserFolder.Replace(text, "$1user");
-        return encode(data.System.MachineName) is { Length: > 0 } name
+        return encode(machineName) is { Length: > 0 } name
             ? Regex.Replace(text, $@"(?<!\w){Regex.Escape(name)}(?!\w)", "PC", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
             : text;
     }
@@ -145,11 +166,11 @@ public static class ReportBuilder
     // Matches both plain and JSON-escaped separators.
     private static readonly Regex UserFolder = new(@"(\\{1,2}Users\\{1,2})[^\\/<""]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    private static string E(string text) => WebUtility.HtmlEncode(text);
+    internal static string E(string text) => WebUtility.HtmlEncode(text);
 
-    private static void Section(StringBuilder b, string key) => b.Append($"<h2>{E(Loc.T(key))}</h2>");
+    internal static void Section(StringBuilder b, string key) => b.Append($"<h2>{E(Loc.T(key))}</h2>");
 
-    private static void Pairs(StringBuilder b, IEnumerable<KeyValuePair<string, string>> pairs)
+    internal static void Pairs(StringBuilder b, IEnumerable<KeyValuePair<string, string>> pairs)
     {
         b.Append("<dl>");
         foreach (var (key, value) in pairs) b.Append($"<dt>{E(key)}</dt><dd>{E(value)}</dd>");
@@ -171,7 +192,7 @@ public static class ReportBuilder
         b.Append("</tbody></table>");
     }
 
-    private const string Css = """
+    internal const string Css = """
         :root{color-scheme:light dark;--fg:#1b1f23;--mut:#5f6b76;--line:#dfe3e8;--bg:#fff}
         @media(prefers-color-scheme:dark){:root{--fg:#e6e9ec;--mut:#9aa5b1;--line:#30363d;--bg:#16191d}}
         body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 "Segoe UI",system-ui,sans-serif}
@@ -183,6 +204,7 @@ public static class ReportBuilder
         dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 20px;margin:8px 0}dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}
         table{width:100%;border-collapse:collapse;margin:8px 0 16px}th{text-align:left;color:var(--mut);font-weight:600}
         th,td{padding:7px 12px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+        .good{color:#2c7a4b;font-weight:600}.bad{color:#c5483d;font-weight:600}ul{padding-left:20px;margin:6px 0}
         footer{margin-top:40px;border-top:1px solid var(--line);padding-top:14px}
         @media print{main{padding:0}}
         """;

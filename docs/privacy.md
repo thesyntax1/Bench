@@ -4,6 +4,8 @@
 
 - Ölçümler, ayarlar ve işlem geçmişi `%LOCALAPPDATA%\Bench` klasöründeki yerel veritabanında durur.
 - Dakikalık ölçümler 30 gün saklanır.
+- Donma kayıtları 90 gün saklanır: o sıradaki işlemci, disk ve bellek yükü ile en yoğun programların adları. Pencere başlıkları ve içerikleri okunmaz. Donmalar sayfasından kapatılabilir.
+- Performans testleri ve önce/sonra karşılaştırmaları, sen silene kadar saklanır.
 - Kurulu programların, sürücülerin, Windows sürümünün ve başlangıç kayıtlarının son listesi tutulur. Listeler arasındaki farklar 90 gün saklanır.
 - Hesap, telemetri ve otomatik güncelleme denetimi yoktur.
 - Rapor yalnızca seçtiğin yere kaydedilir ve hiçbir yere gönderilmez.

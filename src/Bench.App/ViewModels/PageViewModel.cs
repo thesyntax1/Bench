@@ -38,6 +38,11 @@ public abstract class PageViewModel(AppServices services, IShell shell) : Observ
     {
     }
 
+    /// <summary>Called when the window is discarded. Stops listening to services, which live longer.</summary>
+    public virtual void Detach()
+    {
+    }
+
     protected AsyncCommand Command(Func<Task> action, Func<bool>? canExecute = null) =>
         new(_ => action(), Fail, canExecute is null ? null : _ => canExecute());
 

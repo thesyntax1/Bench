@@ -102,7 +102,7 @@ public sealed class ChangeTests : IDisposable
         var path = Path.Combine(_folder.Path, "old.db");
         var old = new BenchDatabase(path);
         old.Execute("INSERT INTO settings (key, value) VALUES ('theme', 'dark');");
-        old.Execute("DROP TABLE inventory; DROP TABLE inventory_checks; DROP TABLE changes; PRAGMA user_version = 1;");
+        old.Execute("DROP TABLE inventory; DROP TABLE inventory_checks; DROP TABLE records; DROP TABLE changes; PRAGMA user_version = 1;");
 
         var upgraded = new BenchDatabase(path);
         _inventory.Programs = [Program("new", "1", Now)];

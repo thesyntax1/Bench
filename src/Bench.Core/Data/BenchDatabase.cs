@@ -70,6 +70,15 @@ public sealed class BenchDatabase
         );
         CREATE INDEX changes_until ON changes (until);
         """,
+        """
+        CREATE TABLE records (
+            id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL,
+            time INTEGER NOT NULL,
+            payload TEXT NOT NULL
+        ) WITHOUT ROWID;
+        CREATE INDEX records_kind ON records (kind, time);
+        """,
     ];
 
     private readonly string _connectionString;

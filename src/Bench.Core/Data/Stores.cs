@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Bench.Core.Events;
 
 namespace Bench.Core.Data;
@@ -51,4 +53,47 @@ public sealed class SettingsStore(BenchDatabase database)
 
     public void Set(string key, string value) => database.Execute(
         "INSERT INTO settings (key, value) VALUES ($k, $v) ON CONFLICT(key) DO UPDATE SET value = $v;", ("$k", key), ("$v", value));
+}
+
+/// <summary>Something measured once and looked up as a whole later.</summary>
+public interface IRecord
+{
+    string Id { get; }
+    DateTimeOffset Time { get; }
+}
+
+/// <summary>Keeps records of one kind as JSON. Records that a later version can no longer read are skipped.</summary>
+public sealed class RecordStore<T>(BenchDatabase database, string kind) where T : class, IRecord
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        Converters = { new JsonStringEnumConverter() },
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+    };
+
+    public void Save(T record) => database.Execute(
+        "INSERT INTO records (id, kind, time, payload) VALUES ($i, $k, $t, $p) ON CONFLICT(id) DO UPDATE SET payload = $p;",
+        ("$i", record.Id), ("$k", kind), ("$t", record.Time.ToUnixTimeMilliseconds()), ("$p", JsonSerializer.Serialize(record, Options)));
+
+    /// <summary>Newest first.</summary>
+    public IReadOnlyList<T> Read(int count = 200) => database.Query(
+        "SELECT payload FROM records WHERE kind = $k ORDER BY time DESC LIMIT $n;", r => Parse(r.GetString(0)), ("$k", kind), ("$n", count))
+        .OfType<T>().ToList();
+
+    public void Delete(string id) => database.Execute("DELETE FROM records WHERE id = $i AND kind = $k;", ("$i", id), ("$k", kind));
+
+    public void Prune(DateTimeOffset before) => database.Execute(
+        "DELETE FROM records WHERE kind = $k AND time < $t;", ("$k", kind), ("$t", before.ToUnixTimeMilliseconds()));
+
+    private static T? Parse(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(json, Options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 }

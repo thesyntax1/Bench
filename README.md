@@ -10,12 +10,15 @@ Arayüz Türkçe ve İngilizcedir.
 | --- | --- |
 | Genel bakış | İşlemci, bellek, disk, çalışma süresi ve kanıtlarıyla birlikte bulgular |
 | Sistem durumu | Canlı ve geçmiş kullanım grafiği, disk sağlığı, pil, donanım veriyorsa sıcaklık |
+| Performans | İşlemci, bellek ve disk hızını ölçer, bilgisayarı kendi ilk sonuçlarıyla karşılaştırır |
 | Depolama | Alan haritası, klasör klasör gezinme, en büyük dosyalar |
 | Başlangıç | Windows ile açılan programlar, ölçülen etkileri, açma ve kapatma |
 | Uygulamalar | Hangi uygulama ne kadar kaynak kullanıyor ve neden |
 | Hata geçmişi | Çökmeler, mavi ekranlar ve donanım hataları; kurulan, güncellenen ve kaldırılan program ve sürücülerle aynı zaman çizelgesinde |
+| Donmalar | Donan pencereleri ve duran bilgisayarı yakalar, o anda neyin yoğun olduğunu gösterir |
 | Ağ testi | Bağdaştırıcı, modem, DNS, internet ve gecikme; ilk kopan halkayı söyler |
 | Onarım | Bozuk Windows sistem dosyalarını ve disk hatalarını bulur, onayınla onarır |
+| Önce ve sonra | Bir işten önceki ve sonraki durumu karşılaştırır, tek sayfalık rapor hazırlar |
 | Temizlik ve geri alma | Eski geçici dosyalar, işlem geçmişi ve geri alma |
 | Rapor | HTML veya JSON; bilgisayar ve kullanıcı adı istenirse gizlenir |
 

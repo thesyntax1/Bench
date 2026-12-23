@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace Bench.Platform;
 
@@ -118,4 +119,55 @@ internal static class Native
 
     [DllImport("cfgmgr32.dll", EntryPoint = "CM_Get_DevNode_PropertyW", ExactSpelling = true)]
     public static extern unsafe int CM_Get_DevNode_Property(uint device, in DevicePropertyKey key, out uint type, byte* buffer, ref uint size, uint flags);
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool QueryUnbiasedInterruptTime(out ulong time);
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern SafeFileHandle CreateFile(string name, uint access, uint share, nint security, uint disposition, uint flags, nint template);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern unsafe bool DeviceIoControl(SafeFileHandle device, uint code, void* input, uint inputSize, void* output, uint outputSize, out uint returned, nint overlapped);
+
+    /// <summary>DISK_PERFORMANCE. Times are in units of 100 ns.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct DiskPerformance
+    {
+        public long BytesRead, BytesWritten, ReadTime, WriteTime, IdleTime;
+        public uint ReadCount, WriteCount, QueueDepth, SplitCount;
+        public long QueryTime;
+        public uint StorageDeviceNumber;
+        public fixed char StorageManagerName[8];
+    }
+
+    /// <summary>SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION. Kernel time includes idle, DPC and interrupt time.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ProcessorPerformance
+    {
+        public long IdleTime, KernelTime, UserTime, DpcTime, InterruptTime;
+        public uint InterruptCount;
+    }
+
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public delegate bool WindowCallback(nint window, nint parameter);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool EnumWindows(WindowCallback callback, nint parameter);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsWindowVisible(nint window);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsHungAppWindow(nint window);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(nint window, out uint process);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmGetWindowAttribute(nint window, int attribute, out int value, int size);
 }

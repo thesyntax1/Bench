@@ -40,6 +40,14 @@ public class LocalizationTests
         Check<Bench.Core.Repair.StageOutcome>("repair.result.Image.");
         Check<Bench.Core.Repair.StageOutcome>("repair.result.Files.");
 
+        Check<Freezes.FreezeCause>("freeze.cause.");
+        Check<Freezes.FreezeCause>("freeze.why.");
+        Check<Freezes.FreezeCause>("freeze.do.");
+        Check<Freezes.FreezeTrigger>("freeze.trigger.");
+        Check<Performance.PerformanceMetric>("perf.metric.");
+        Check<Performance.PerformanceMetric>("perf.hint.");
+        Check<Performance.PerformanceStage>("perf.stage.");
+
         static void Check<T>(string prefix) where T : struct, Enum => Assert.All(Enum.GetNames<T>(), n => Assert.True(Loc.Has(prefix + n), prefix + n));
     }
 

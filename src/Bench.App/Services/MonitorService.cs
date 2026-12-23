@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using Bench.Core.Data;
 using Bench.Core.Machine;
@@ -10,10 +11,13 @@ namespace Bench.App.Services;
 /// The only recurring work in the product. Samples often while the window is visible and rarely while it is
 /// hidden, and stores one averaged reading per minute.
 /// </summary>
-public sealed class MonitorService(ISystemProbe system, IProcessProbe processes, MetricStore metrics) : IDisposable
+public sealed class MonitorService(ISystemProbe system, IProcessProbe processes, MetricStore metrics, FreezeService freezes) : IDisposable
 {
     public static readonly TimeSpan ActiveInterval = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan IdleInterval = TimeSpan.FromSeconds(15);
+
+    /// <summary>In the background, but dense enough to notice a freeze of a few seconds.</summary>
+    public static readonly TimeSpan WatchInterval = TimeSpan.FromSeconds(5);
     private const int Capacity = 150;
 
     private readonly Lock _gate = new();
@@ -63,17 +67,21 @@ public sealed class MonitorService(ISystemProbe system, IProcessProbe processes,
         lock (_gate) return _tracker.History(processName);
     }
 
-    /// <summary>Takes one reading. Public so that tests can drive the service without waiting.</summary>
-    public void Tick()
+    /// <param name="expected">Time that was planned since the previous reading.</param>
+    private void Tick(TimeSpan expected)
     {
         var sample = system.Sample();
         var list = processes.Sample();
+        IReadOnlyList<ProcessGroup> groups;
         lock (_gate)
         {
             _samples.Enqueue(sample);
             while (_samples.Count > Capacity) _samples.Dequeue();
             _tracker.Update(sample.Time, list);
+            groups = _tracker.Groups;
         }
+
+        freezes.Add(sample, groups, expected);
 
         Store(sample);
         _firstReading.TrySetResult();
@@ -85,12 +93,17 @@ public sealed class MonitorService(ISystemProbe system, IProcessProbe processes,
     private async Task RunAsync()
     {
         system.Sample(); // the first CPU reading has no baseline
+        var work = Stopwatch.StartNew();
         while (!_stop.IsCancellationRequested)
         {
             try
             {
-                await _wake.WaitAsync(_active ? ActiveInterval : IdleInterval, _stop.Token).ConfigureAwait(false);
-                Tick();
+                var wait = _active ? ActiveInterval : freezes.Enabled ? WatchInterval : IdleInterval;
+                // The time Bench itself needed since the last reading is no delay of the PC.
+                var expected = wait + work.Elapsed;
+                await _wake.WaitAsync(wait, _stop.Token).ConfigureAwait(false);
+                work.Restart();
+                Tick(expected);
             }
             catch (OperationCanceledException)
             {

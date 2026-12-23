@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Bench.Core.Changes;
 using Bench.Core.Startup;
 using Bench.Platform;
@@ -133,4 +134,105 @@ public class PlatformTests
     [Fact]
     public void Drivers_are_named_and_versioned_or_unavailable() =>
         Assert.All(new InventoryProbe(new StartupStore()).Read(InventoryKind.Driver) ?? [], d => Assert.True(d.Name.Length > 0 && d.Version.Length > 0));
+
+    [Fact]
+    public void Activity_counters_move_forward()
+    {
+        var probe = new ActivityProbe();
+        var first = probe.Read();
+        Thread.Sleep(300);
+        var second = probe.Read();
+        Assert.InRange((second.Awake - first.Awake).TotalSeconds, 0.2, 5);
+        Assert.Equal(Environment.ProcessorCount, second.Cores.Count);
+        Assert.All(second.Cores.Zip(first.Cores), c => Assert.True(c.First.Kernel + c.First.User >= c.Second.Kernel + c.Second.User));
+        // Null is allowed: some virtual machines have no disk Windows can count.
+        Assert.All(second.Disks ?? [], d => Assert.True(d.QueryTime > 0 && d.Bytes >= 0));
+    }
+
+    [Fact]
+    public void Performance_test_measures_everything_and_leaves_no_file()
+    {
+        var folder = Directory.CreateTempSubdirectory("bench-perf-").FullName;
+        try
+        {
+            var result = new PerformanceProbe().Run(folder, new Progress<Core.Performance.PerformanceStage>(), CancellationToken.None);
+            Assert.Equal(Enum.GetValues<Core.Performance.PerformanceMetric>(), result.Measurements.Select(m => m.Metric));
+            Assert.All(result.Measurements, m => Assert.True(m.Value > 0, m.Metric.ToString()));
+            Assert.InRange(result[Core.Performance.PerformanceMetric.CpuSustained]!.Value, 1, 100);
+            Assert.Empty(Directory.GetFiles(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void Cancelled_performance_test_stops_at_once_and_leaves_no_file()
+    {
+        var folder = Directory.CreateTempSubdirectory("bench-perf-").FullName;
+        try
+        {
+            using var cancel = new CancellationTokenSource(500);
+            var clock = Stopwatch.StartNew();
+            Assert.ThrowsAny<OperationCanceledException>(() => new PerformanceProbe().Run(folder, new Progress<Core.Performance.PerformanceStage>(), cancel.Token));
+            Assert.InRange(clock.Elapsed.TotalSeconds, 0, 5);
+            Assert.Empty(Directory.GetFiles(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void A_window_that_handles_no_messages_is_noticed()
+    {
+        const uint visible = 0x10000000;
+        using var done = new ManualResetEventSlim();
+        var thread = new Thread(() =>
+        {
+            var window = CreateWindowEx(0, "STATIC", "Bench test", visible, 0, 0, 200, 100, 0, 0, 0, 0);
+            PeekMessage(out _, 0, 0, 0, 0);
+            done.Wait();
+            DestroyWindow(window);
+        });
+        thread.Start();
+        try
+        {
+            var probe = new ActivityProbe();
+            Assert.DoesNotContain(Environment.ProcessId, probe.Read().NotResponding);
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                Thread.Sleep(500);
+                return probe.Read().NotResponding.Contains(Environment.ProcessId);
+            }, TimeSpan.FromSeconds(15)));
+        }
+        finally
+        {
+            done.Set();
+            thread.Join();
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Message
+    {
+        public nint Window;
+        public uint Id;
+        public nint WParam, LParam;
+        public uint Time;
+        public int X, Y;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "CreateWindowExW", CharSet = CharSet.Unicode)]
+    private static extern nint CreateWindowEx(uint extendedStyle, string type, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint module, nint parameter);
+
+    [DllImport("user32.dll", EntryPoint = "PeekMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PeekMessage(out Message message, nint window, uint first, uint last, uint remove);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyWindow(nint window);
 }

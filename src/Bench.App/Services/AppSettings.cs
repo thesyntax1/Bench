@@ -37,6 +37,20 @@ public sealed class AppSettings(SettingsStore store)
         set => store.Set("notify", value ? "1" : "0");
     }
 
+    /// <summary>Watch for freezes and keep the last minutes in detail.</summary>
+    public bool WatchFreezes
+    {
+        get => store.Get("watchFreezes") != "0";
+        set => store.Set("watchFreezes", value ? "1" : "0");
+    }
+
+    /// <summary>Printed on comparison reports, so a technician types it only once.</summary>
+    public string PreparedBy
+    {
+        get => store.Get("preparedBy") ?? "";
+        set => store.Set("preparedBy", value);
+    }
+
     /// <summary>Stored in the user's Run key, so it appears in the product's own startup list like any other entry.</summary>
     public bool StartWithWindows
     {

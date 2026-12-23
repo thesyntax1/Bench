@@ -33,6 +33,8 @@ public sealed class ProcessTracker(int logicalCores)
             if (hasBaseline && _previous.TryGetValue((sample.Pid, sample.StartTime), out var before))
             {
                 builder.CpuSeconds += Math.Max(0, (sample.CpuTime - before.CpuTime).TotalSeconds);
+                // The kernel counter is 32 bits wide and starts again at zero.
+                builder.HardFaults += Math.Max(0, sample.HardFaults - before.HardFaults);
                 builder.IoBytes += Math.Max(0, sample.ReadBytes - before.ReadBytes) + Math.Max(0, sample.WriteBytes - before.WriteBytes);
             }
         }
@@ -43,7 +45,7 @@ public sealed class ProcessTracker(int logicalCores)
             b.Processes.Sort(static (x, y) => x.StartTime.CompareTo(y.StartTime));
             var cpu = hasBaseline ? Math.Min(100, 100.0 * b.CpuSeconds / (elapsed * _cores)) : 0;
             var io = hasBaseline ? b.IoBytes / elapsed : 0;
-            groups.Add(new ProcessGroup(name, b.Processes, cpu, b.Memory, io, b.Handles, b.CpuTime));
+            groups.Add(new ProcessGroup(name, b.Processes, cpu, b.Memory, io, b.Handles, b.CpuTime) { HardFaultsPerSecond = hasBaseline ? b.HardFaults / elapsed : 0 });
         }
 
         if (hasBaseline) Record(now, groups);
@@ -72,6 +74,7 @@ public sealed class ProcessTracker(int logicalCores)
         public readonly List<ProcessSample> Processes = [];
         public double CpuSeconds;
         public double IoBytes;
+        public double HardFaults;
         public long Memory;
         public int Handles;
         public TimeSpan CpuTime;
