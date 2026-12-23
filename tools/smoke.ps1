@@ -134,11 +134,6 @@ Write-Result 'Pages' ($texts -join "`n")
 if ($Repair) {
     $pages[7].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Start-Sleep -Seconds 1
-    Invoke-Button (Find-ById 'Check X:')
-    Start-Sleep -Seconds 1
-    Invoke-Button (Find-ById 'Confirm')
-    if ((Wait-Job 'disk' 5) -notmatch 'No file system errors') { throw 'The disk check gave no result' }
-
     Invoke-Button (Find-ById 'CheckWindows')
     if ((Wait-Job 'check' 20) -notmatch 'find\.exe') { throw 'The damaged file was not found' }
 
@@ -149,6 +144,11 @@ if ($Repair) {
     Wait-Job 'repair' 30 | Out-Null
     Write-Result 'Repaired file' "Before: $original`nAfter: $((Get-FileHash $victim).Hash), $((Get-Item $victim).Length) bytes, $((Get-AuthenticodeSignature $victim).Status)"
     if ((Get-FileHash $victim).Hash -ne $original) { throw 'The damaged file was not restored' }
+
+    Invoke-Button (Find-ById 'Check X:')
+    Start-Sleep -Seconds 1
+    Invoke-Button (Find-ById 'Confirm')
+    if ((Wait-Job 'disk' 5) -notmatch 'No file system errors') { throw 'The disk check gave no result' }
 }
 
 $pages[0].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
