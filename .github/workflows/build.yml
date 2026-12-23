@@ -25,6 +25,16 @@ jobs:
       - name: Build, test and package
         shell: pwsh
         run: ./build.ps1
+      - name: Name the failed tests
+        if: failure()
+        shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem artifacts/tests/*.trx -ErrorAction SilentlyContinue) {
+              foreach ($test in ([xml](Get-Content $file -Raw)).TestRun.Results.UnitTestResult | Where-Object outcome -eq 'Failed') {
+                  $text = "$($test.Output.ErrorInfo.Message)`n$($test.Output.ErrorInfo.StackTrace)"
+                  Write-Host "::error title=$($test.testName)::$($text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
+              }
+          }
       - name: Install, open and uninstall
         shell: pwsh
         env:

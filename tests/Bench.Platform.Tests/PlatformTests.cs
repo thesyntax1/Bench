@@ -190,7 +190,9 @@ public class PlatformTests
     {
         var state = new SecurityProbe().Read();
         Assert.True(state.Build > 10000);
-        Assert.NotEqual("", state.Edition);
+        // The support dates are those of the desktop editions, so a server is reported without one.
+        using var version = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+        Assert.Equal(version?.GetValue("InstallationType") as string == "Client", state.Edition.Length > 0);
         Assert.NotNull(state.AsksBeforeChanges);
         Assert.NotNull(state.RemoteDesktop);
         if (state.Accounts is { } accounts) Assert.All(accounts, a => Assert.NotEqual("", a.Name));

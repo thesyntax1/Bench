@@ -47,7 +47,7 @@ if (Test-Path $output) { Remove-Item $output -Recurse -Force }
 New-Item $output -ItemType Directory | Out-Null
 
 Invoke-Tool dotnet build Bench.slnx -c Release
-if (-not $SkipTests) { Invoke-Tool dotnet test Bench.slnx -c Release --no-build }
+if (-not $SkipTests) { Invoke-Tool dotnet test Bench.slnx -c Release --no-build --logger trx --results-directory (Join-Path $output 'tests') }
 
 Invoke-Tool dotnet publish src\Bench.App\Bench.App.csproj -c Release -r win-x64 --self-contained true '-p:PublishReadyToRun=true' '-p:DebugType=none' -o $app
 Add-Signature (Get-ChildItem $app -Filter 'Bench*' | Where-Object { $_.Extension -in '.exe', '.dll' } | ForEach-Object FullName)

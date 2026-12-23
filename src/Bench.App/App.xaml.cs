@@ -180,7 +180,7 @@ public partial class App : Application
     }
 
     /// <summary>Texts are resolved when a view is created, so a new language needs a new window.</summary>
-    private void RebuildWindow()
+    private async void RebuildWindow()
     {
         if (_window is not { } old || _services is null) return;
         old.Closed -= OnWindowClosed;
@@ -191,6 +191,8 @@ public partial class App : Application
         _window.Show();
         (old.DataContext as MainViewModel)?.Detach();
         old.Close();
+        // Findings and results were worded in the old language.
+        await _services.Diagnostics.RefreshAsync();
     }
 
     private void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
