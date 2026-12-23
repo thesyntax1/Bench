@@ -20,6 +20,13 @@ $log = Join-Path $env:LOCALAPPDATA 'Bench\bench.log'
 $setup = (Get-ChildItem artifacts\BenchSetup-*.exe | Select-Object -First 1).FullName
 New-Item $screens -ItemType Directory -Force | Out-Null
 
+# The log of a run cannot be read everywhere; an annotation can.
+trap {
+    $text = "$_`n$($_.InvocationInfo.PositionMessage)"
+    Write-Host "::error title=Trial failed::$($text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
+    exit 1
+}
+
 # Notices appear on the summary page of the run.
 function Write-Result([string]$Title, [string]$Text) {
     Write-Host "::notice title=$Title::$($Text.Trim().Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
@@ -127,6 +134,11 @@ Write-Result 'Pages' ($texts -join "`n")
 if ($Repair) {
     $pages[7].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Start-Sleep -Seconds 1
+    Invoke-Button (Find-ById 'Check X:')
+    Start-Sleep -Seconds 1
+    Invoke-Button (Find-ById 'Confirm')
+    if ((Wait-Job 'disk' 5) -notmatch 'No file system errors') { throw 'The disk check gave no result' }
+
     Invoke-Button (Find-ById 'CheckWindows')
     if ((Wait-Job 'check' 20) -notmatch 'find\.exe') { throw 'The damaged file was not found' }
 
@@ -135,12 +147,8 @@ if ($Repair) {
     Save-Screen 'repair-confirm'
     Invoke-Button (Find-ById 'Confirm')
     Wait-Job 'repair' 30 | Out-Null
+    Write-Result 'Repaired file' "Before: $original`nAfter: $((Get-FileHash $victim).Hash), $((Get-Item $victim).Length) bytes, $((Get-AuthenticodeSignature $victim).Status)"
     if ((Get-FileHash $victim).Hash -ne $original) { throw 'The damaged file was not restored' }
-
-    Invoke-Button (Find-ById 'Check X:')
-    Start-Sleep -Seconds 1
-    Invoke-Button (Find-ById 'Confirm')
-    if ((Wait-Job 'disk' 5) -notmatch 'No file system errors') { throw 'The disk check gave no result' }
 }
 
 $pages[0].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
