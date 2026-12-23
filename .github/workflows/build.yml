@@ -25,6 +25,15 @@ jobs:
       - name: Build, test and package
         shell: pwsh
         run: ./build.ps1
+      - name: Install, open and uninstall
+        shell: pwsh
+        run: ./tools/smoke.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Screenshots
+          path: artifacts/screens
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: Bench
