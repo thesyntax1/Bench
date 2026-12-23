@@ -76,7 +76,7 @@ public sealed class OverviewViewModel : PageViewModel
         if (Services.Diagnostics.Facts is not { } facts) return;
         var findings = Services.Diagnostics.Evaluate();
         // Replace the list only when it changed, otherwise an expanded item would collapse while being read.
-        if (!findings.Select(f => (f.Id, f.Title, f.Severity)).SequenceEqual(Findings.Select(f => (f.Finding.Id, f.Finding.Title, f.Finding.Severity))))
+        if (!findings.Select(f => (f.Id, f.Title, f.Why, f.Severity)).SequenceEqual(Findings.Select(f => (f.Finding.Id, f.Finding.Title, f.Finding.Why, f.Finding.Severity))))
         {
             var first = Findings.Count == 0;
             var expanded = Findings.Where(f => f.IsExpanded).Select(f => f.Finding.Id).ToHashSet();

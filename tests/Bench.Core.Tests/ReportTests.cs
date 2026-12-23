@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Bench.Core.Changes;
 using Bench.Core.Events;
 using Bench.Core.Reports;
 
@@ -45,5 +46,14 @@ public class ReportTests
     {
         using var json = JsonDocument.Parse(ReportBuilder.ToJson(Data("PC-1", "\"quoted\""), true));
         Assert.Equal("1.2.3", json.RootElement.GetProperty("AppVersion").GetString());
+    }
+
+    [Fact]
+    public void Changes_are_listed_in_both_formats()
+    {
+        var data = Data("PC1", "crash") with { Changes = [new(InventoryKind.Driver, ChangeType.Updated, "GPU", "31.0", "32.0", TimeWindow.Exact(Now))] };
+        Assert.Contains("Driver GPU changed: 31.0", ReportBuilder.ToHtml(data, true));
+        using var json = JsonDocument.Parse(ReportBuilder.ToJson(data, true));
+        Assert.Equal("32.0", json.RootElement.GetProperty("Changes")[0].GetProperty("NewVersion").GetString());
     }
 }

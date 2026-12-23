@@ -23,6 +23,7 @@ Temiz bir Windows 10 ve Windows 11 kurulumunda:
 - [ ] Türkçe ve İngilizce; açık, koyu ve yüksek karşıtlık tema; %100, %150 ve %200 ölçek
 - [ ] Bir başlangıç programını kapat, Görev Yöneticisi'nde doğrula, geri al. Aynısını tüm kullanıcılara ait bir kayıtla yap
 - [ ] Temizlik yap ve geri al; dosyaların yerine döndüğünü doğrula
+- [ ] Hata geçmişi > Değişiklikler: ilk açılışta son 30 günün kurulumları görünüyor; bir program kurup "Yeniden kontrol et" deyince o da ekleniyor. Bir sürücü güncelle ve aynısını doğrula. USB aygıtı çıkarıp takmak kayıt oluşturmamalı
 - [ ] Disk sağlığı, sıcaklık ve pil bilgisi olan ve olmayan bilgisayar
 - [ ] İnternet varken, yokken ve DNS bozukken ağ testi
 - [ ] Yalnızca klavye ve Ekran Okuyucusu ile kullanım

@@ -10,6 +10,7 @@
           <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.all}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=all}" />
           <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.apps}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=apps}" />
           <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.system}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=system}" />
+          <RadioButton Style="{StaticResource Segment}" GroupName="Filter" Content="{i:T events.filter.changes}" IsChecked="{Binding Filter, Converter={StaticResource IsEqual}, ConverterParameter=changes}" />
         </StackPanel>
         <StackPanel>
           <TextBlock Text="{i:T nav.events}" Style="{StaticResource PageTitle}" />
@@ -58,8 +59,8 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding Time}" Style="{StaticResource MutedText}" Typography.NumeralAlignment="Tabular" />
                         <StackPanel Grid.Column="1" Margin="0,0,20,0">
-                          <TextBlock Text="{Binding Title}" Style="{StaticResource Body}" FontWeight="SemiBold" />
-                          <TextBlock Text="{Binding Explanation}" Style="{StaticResource Body}" />
+                          <TextBlock x:Name="Title" Text="{Binding Title}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding Explanation}" Style="{StaticResource Body}" Visibility="{Binding Explanation, Converter={StaticResource VisibleWhen}}" />
                           <ItemsControl ItemsSource="{Binding Details}" Focusable="False" Margin="0,3,0,0">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
@@ -71,6 +72,7 @@
                       </Grid>
                     </Border>
                     <DataTemplate.Triggers>
+                      <DataTrigger Binding="{Binding Severity}" Value="{x:Null}"><Setter TargetName="Title" Property="FontWeight" Value="Normal" /></DataTrigger>
                       <DataTrigger Binding="{Binding Severity}" Value="Critical">
                         <Setter TargetName="Kind" Property="Foreground" Value="{DynamicResource Bad}" />
                         <Setter TargetName="Kind" Property="FontWeight" Value="SemiBold" />

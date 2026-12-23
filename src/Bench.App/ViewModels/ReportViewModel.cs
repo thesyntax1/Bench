@@ -56,6 +56,7 @@ public sealed class ReportViewModel : PageViewModel
             TopProcesses = Services.Monitor.Groups().OrderByDescending(g => g.MemoryBytes).Take(15).ToList(),
             Startup = Services.Diagnostics.StartupItems(),
             Incidents = facts.Incidents,
+            Changes = facts.Changes,
             Actions = Services.Journal.Read(50),
         };
         return format == "html" ? ReportBuilder.ToHtml(data, HideIdentity) : ReportBuilder.ToJson(data, HideIdentity);

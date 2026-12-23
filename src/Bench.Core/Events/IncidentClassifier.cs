@@ -31,6 +31,9 @@ public static class IncidentClassifier
         [0x1A9] = ("KERNEL_AUTO_BOOST_INVALID_LOCK_RELEASE", "driver"),
     };
 
+    /// <summary>True for stop codes that point to failing hardware rather than to software.</summary>
+    public static bool IsHardwareStop(string name) => StopCodes.Values.Any(c => c.Name == name && c.Hint is "hardware" or "disk");
+
     public static IReadOnlyList<Incident> Classify(IEnumerable<RawEvent> events)
     {
         var incidents = new List<Incident>();
@@ -103,12 +106,12 @@ public static class IncidentClassifier
             Loc.T("incident.crash.title", app),
             foreign ? Loc.T("incident.crash.module", reason, module) : reason,
             Details((Loc.T("incident.field.version"), e.Field(1)), (Loc.T("incident.field.module"), module),
-                (Loc.T("incident.field.code"), code.Length > 0 ? "0x" + code : ""), (Loc.T("incident.field.path"), e.Field(10))));
+                (Loc.T("incident.field.code"), code.Length > 0 ? "0x" + code : ""), (Loc.T("incident.field.path"), e.Field(10)))) { Path = NullIfEmpty(e.Field(10)) };
     }
 
     private static Incident AppHang(RawEvent e) => new(e.Time, IncidentKind.AppHang, IncidentSeverity.Minor, Fallback(e.Field(0)),
         Loc.T("incident.hang.title", Fallback(e.Field(0))), Loc.T("incident.hang.why"),
-        Details((Loc.T("incident.field.version"), e.Field(1)), (Loc.T("incident.field.path"), e.Field(5))));
+        Details((Loc.T("incident.field.version"), e.Field(1)), (Loc.T("incident.field.path"), e.Field(5)))) { Path = NullIfEmpty(e.Field(5)) };
 
     private static Incident Hardware(RawEvent e)
     {
@@ -134,6 +137,8 @@ public static class IncidentClassifier
 
     private static Incident Display(RawEvent e) => new(e.Time, IncidentKind.DisplayReset, IncidentSeverity.Major, Fallback(e.Field(0)),
         Loc.T("incident.display.title"), Loc.T("incident.display.why"), Details((Loc.T("incident.field.driver"), e.Field(0))));
+
+    private static string? NullIfEmpty(string value) => value.Length > 0 ? value : null;
 
     private static string Fallback(string value) => value.Length > 0 ? value : Loc.T("common.unknown");
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Bench.Core.Changes;
 using Bench.Core.Startup;
 using Bench.Platform;
 using Microsoft.Win32;
@@ -91,4 +92,35 @@ public class PlatformTests
 
     [Fact]
     public void Recycle_bin_can_be_measured() => Assert.True(new RecycleBin().Query().Bytes >= 0);
+
+    [Fact]
+    public void Installed_programs_and_the_Windows_build_are_listed()
+    {
+        const string path = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\BenchTestProgram";
+        var probe = new InventoryProbe(new StartupStore());
+        try
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(path, writable: true))
+            {
+                key.SetValue("DisplayName", "Bench test program");
+                key.SetValue("DisplayVersion", "1.2.3");
+                key.SetValue("InstallDate", "20260301");
+                key.SetValue("DisplayIcon", "\"C:\\Tools\\Bench test\\app.exe\",0");
+            }
+
+            var program = Assert.Single(probe.Read(InventoryKind.Program)!, i => i.Id == "BenchTestProgram");
+            Assert.Equal(("Bench test program", "1.2.3", @"C:\Tools\Bench test"), (program.Name, program.Version, program.Location));
+            Assert.Equal(TimeWindow.Day(new DateOnly(2026, 3, 1)), program.Installed);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(path, throwOnMissingSubKey: false);
+        }
+
+        Assert.NotEqual("", Assert.Single(probe.Read(InventoryKind.Windows)!).Version);
+    }
+
+    [Fact]
+    public void Drivers_are_named_and_versioned_or_unavailable() =>
+        Assert.All(new InventoryProbe(new StartupStore()).Read(InventoryKind.Driver) ?? [], d => Assert.True(d.Name.Length > 0 && d.Version.Length > 0));
 }

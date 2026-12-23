@@ -51,6 +51,8 @@ public static class Format
 
     public static string DateTime(DateTimeOffset time) => time.ToLocalTime().ToString("d MMM yyyy HH:mm", Loc.Culture);
 
+    public static string Date(DateTimeOffset time) => time.ToLocalTime().ToString("d MMM yyyy", Loc.Culture);
+
     public static string Day(DateTimeOffset time) => time.ToLocalTime().ToString("d MMMM, dddd", Loc.Culture);
 
     public static string Time(DateTimeOffset time) => time.ToLocalTime().ToString("HH:mm", Loc.Culture);

@@ -1,3 +1,4 @@
+using Bench.Core.Changes;
 using Bench.Core.Data;
 using Bench.Core.Diagnostics;
 using Bench.Core.Events;
@@ -16,10 +17,12 @@ public sealed record MachineFacts(
     BootPerformance Performance,
     IReadOnlyList<BootRecord> Boots,
     IReadOnlyList<Incident>? Incidents,
+    DateTimeOffset? IncidentsSince,
+    IReadOnlyList<SystemChange> Changes,
     DateTimeOffset Taken);
 
 public sealed class DiagnosticsService(
-    ISystemProbe system, IStartupStore startup, IEventSource events, BootStore boots, MonitorService monitor)
+    ISystemProbe system, IStartupStore startup, IEventSource events, BootStore boots, ChangeTracker changes, MonitorService monitor)
 {
     public static readonly TimeSpan IncidentWindow = TimeSpan.FromDays(30);
     private static readonly TimeSpan FirstReadingLimit = TimeSpan.FromSeconds(5);
@@ -67,6 +70,8 @@ public sealed class DiagnosticsService(
             Startup = StartupItems(),
             Boots = facts.Boots,
             Incidents = facts.Incidents,
+            IncidentsSince = facts.IncidentsSince,
+            Changes = facts.Changes,
             Processes = monitor.Groups().Select(g => (g, Explain(g))).ToList(),
         });
     }
@@ -75,8 +80,10 @@ public sealed class DiagnosticsService(
     {
         // One unreadable source must not hide the others, so each is read on its own.
         var performance = Try(events.ReadBootPerformance, BootPerformance.Unavailable);
+        var (incidents, since) = Try<(IReadOnlyList<Incident>?, DateTimeOffset?)>(ReadIncidents, (null, null));
         return new MachineFacts(system.GetSystemInfo(), Try(system.GetVolumes, []), Try(system.GetHardware, HardwareSnapshot.Unavailable),
-            Try(startup.Read, []), performance, Try(() => ReadBoots(performance), []), Try<IReadOnlyList<Incident>?>(ReadIncidents, null), DateTimeOffset.Now);
+            Try(startup.Read, []), performance, Try(() => ReadBoots(performance), []), incidents, since,
+            Try(ReadChanges, []), DateTimeOffset.Now);
     }
 
     private IReadOnlyList<BootRecord> ReadBoots(BootPerformance performance)
@@ -98,6 +105,25 @@ public sealed class DiagnosticsService(
         }
     }
 
-    private IReadOnlyList<Incident> ReadIncidents() =>
-        IncidentClassifier.Classify(events.ReadIncidentEvents(DateTimeOffset.Now - IncidentWindow));
+    /// <summary>Also runs on its own while the program sits in the tray, so a change is dated to the hour.</summary>
+    public void CheckForChanges() => Try(() =>
+    {
+        changes.Check(DateTimeOffset.Now);
+        return true;
+    }, false);
+
+    private IReadOnlyList<SystemChange> ReadChanges()
+    {
+        CheckForChanges();
+        return changes.Read(DateTimeOffset.Now - IncidentWindow);
+    }
+
+    private (IReadOnlyList<Incident>?, DateTimeOffset?) ReadIncidents()
+    {
+        var window = DateTimeOffset.Now - IncidentWindow;
+        var raw = events.ReadIncidentEvents(window);
+        // With so many events the older ones were left out, so an early quiet period cannot be claimed.
+        var start = raw.Count >= IEventSource.MaxEventsPerLog ? null : Try(events.ReadLogStart, null);
+        return (IncidentClassifier.Classify(raw), start < window ? window : start);
+    }
 }

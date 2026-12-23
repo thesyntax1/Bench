@@ -4,6 +4,7 @@
 
 - Ölçümler, ayarlar ve işlem geçmişi `%LOCALAPPDATA%\Bench` klasöründeki yerel veritabanında durur.
 - Dakikalık ölçümler 30 gün saklanır.
+- Kurulu programların, sürücülerin, Windows sürümünün ve başlangıç kayıtlarının son listesi tutulur. Listeler arasındaki farklar 90 gün saklanır.
 - Hesap, telemetri ve otomatik güncelleme denetimi yoktur.
 - Rapor yalnızca seçtiğin yere kaydedilir ve hiçbir yere gönderilmez.
 

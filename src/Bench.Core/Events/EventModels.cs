@@ -17,7 +17,11 @@ public sealed record Incident(
     string Subject,
     string Title,
     string Explanation,
-    IReadOnlyList<KeyValuePair<string, string>> Details);
+    IReadOnlyList<KeyValuePair<string, string>> Details)
+{
+    /// <summary>Full path of the program that failed, when the event carries it.</summary>
+    public string? Path { get; init; }
+}
 
 public sealed record BootRecord(DateTimeOffset Time, double TotalMs, double MainPathMs, double PostBootMs);
 
@@ -31,8 +35,16 @@ public sealed record BootPerformance(IReadOnlyList<BootRecord>? Boots, IReadOnly
 
 public interface IEventSource
 {
-    /// <summary>Reads the crash-related events since the given moment. Throws when the log cannot be read.</summary>
+    const int MaxEventsPerLog = 5000;
+
+    /// <summary>
+    /// Reads the crash-related events since the given moment, the newest <see cref="MaxEventsPerLog"/> of each log.
+    /// Throws when the log cannot be read.
+    /// </summary>
     IReadOnlyList<RawEvent> ReadIncidentEvents(DateTimeOffset since);
 
     BootPerformance ReadBootPerformance();
+
+    /// <summary>Oldest moment the logs still cover. Older events have been overwritten, so nothing can be said about them.</summary>
+    DateTimeOffset? ReadLogStart();
 }

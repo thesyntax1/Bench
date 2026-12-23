@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Bench.Core.Actions;
+using Bench.Core.Changes;
 using Bench.Core.Diagnostics;
 using Bench.Core.Events;
 using Bench.Core.Localization;
@@ -26,6 +27,7 @@ public sealed record ReportData
     public IReadOnlyList<ProcessGroup> TopProcesses { get; init; } = [];
     public IReadOnlyList<StartupItem> Startup { get; init; } = [];
     public IReadOnlyList<Incident>? Incidents { get; init; }
+    public IReadOnlyList<SystemChange> Changes { get; init; } = [];
     public IReadOnlyList<ActionRecord> Actions { get; init; } = [];
 }
 
@@ -51,6 +53,7 @@ public static class ReportBuilder
         TopProcesses = data.TopProcesses.Select(p => new { p.Name, Processes = p.Processes.Count, p.CpuPercent, p.MemoryBytes, p.IoBytesPerSecond }),
         Startup = data.Startup.Select(s => new { s.Entry.DisplayName, s.Entry.Source, s.Entry.Command, s.Entry.IsEnabled, Impact = s.Impact.Level, s.Impact.Evidence }),
         data.Incidents,
+        Changes = data.Changes.Select(c => new { c.Kind, c.Type, c.Name, c.OldVersion, c.NewVersion, c.When.From, c.When.To }),
         Actions = data.Actions.Select(a => new { a.Created, a.Kind, Title = a.Describe(), a.State, a.Bytes }),
     }, JsonOptions), data, hideIdentity, JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode);
 
@@ -108,6 +111,12 @@ public static class ReportBuilder
         else
             Table(b, ["report.col.time", "report.col.event", "report.col.explanation"],
                 d.Incidents.Take(100).Select(i => new[] { Format.DateTime(i.Time), i.Title, i.Explanation }));
+
+        if (d.Changes.Count > 0)
+        {
+            Section(b, "report.changes");
+            Table(b, ["report.col.time", "report.col.change"], d.Changes.Take(100).Select(c => new[] { c.DescribeTime(), c.Describe() }));
+        }
 
         if (d.Actions.Count > 0)
         {

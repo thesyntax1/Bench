@@ -99,4 +99,23 @@ internal static class Native
         public long WriteTransferCount;
         public long OtherTransferCount;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public readonly struct DevicePropertyKey(Guid category, uint id)
+    {
+        private readonly Guid _category = category;
+        private readonly uint _id = id;
+    }
+
+    [DllImport("cfgmgr32.dll", EntryPoint = "CM_Get_Device_ID_List_SizeW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    public static extern int CM_Get_Device_ID_List_Size(out uint length, string? filter, uint flags);
+
+    [DllImport("cfgmgr32.dll", EntryPoint = "CM_Get_Device_ID_ListW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    public static extern unsafe int CM_Get_Device_ID_List(string? filter, char* buffer, uint length, uint flags);
+
+    [DllImport("cfgmgr32.dll", EntryPoint = "CM_Locate_DevNodeW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    public static extern int CM_Locate_DevNode(out uint device, string id, uint flags);
+
+    [DllImport("cfgmgr32.dll", EntryPoint = "CM_Get_DevNode_PropertyW", ExactSpelling = true)]
+    public static extern unsafe int CM_Get_DevNode_Property(uint device, in DevicePropertyKey key, out uint type, byte* buffer, ref uint size, uint flags);
 }

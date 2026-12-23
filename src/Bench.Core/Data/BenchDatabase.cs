@@ -44,6 +44,32 @@ public sealed class BenchDatabase
             PRIMARY KEY (action_id, stored_name)
         ) WITHOUT ROWID;
         """,
+        """
+        CREATE TABLE inventory (
+            kind TEXT NOT NULL,
+            id TEXT NOT NULL COLLATE NOCASE,
+            name TEXT NOT NULL,
+            version TEXT NOT NULL,
+            location TEXT,
+            PRIMARY KEY (kind, id)
+        ) WITHOUT ROWID;
+        CREATE TABLE inventory_checks (
+            kind TEXT PRIMARY KEY,
+            time INTEGER NOT NULL
+        ) WITHOUT ROWID;
+        CREATE TABLE changes (
+            id INTEGER PRIMARY KEY,
+            kind TEXT NOT NULL,
+            type TEXT NOT NULL,
+            name TEXT NOT NULL,
+            old_version TEXT NOT NULL,
+            new_version TEXT NOT NULL,
+            since INTEGER NOT NULL,
+            until INTEGER NOT NULL,
+            location TEXT
+        );
+        CREATE INDEX changes_until ON changes (until);
+        """,
     ];
 
     private readonly string _connectionString;

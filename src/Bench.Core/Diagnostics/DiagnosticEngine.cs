@@ -1,3 +1,4 @@
+using Bench.Core.Changes;
 using Bench.Core.Events;
 using Bench.Core.Localization;
 using Bench.Core.Machine;
@@ -17,6 +18,10 @@ public sealed record DiagnosticInput
     public IReadOnlyList<StartupItem>? Startup { get; init; }
     public IReadOnlyList<BootRecord> Boots { get; init; } = [];
     public IReadOnlyList<Incident>? Incidents { get; init; }
+
+    /// <summary>Start of the period <see cref="Incidents"/> covers.</summary>
+    public DateTimeOffset? IncidentsSince { get; init; }
+    public IReadOnlyList<SystemChange> Changes { get; init; } = [];
     public IReadOnlyList<(ProcessGroup Group, IReadOnlyList<ProcessInsight> Insights)> Processes { get; init; } = [];
 }
 
@@ -114,15 +119,17 @@ public static class DiagnosticEngine
         var month = incidents.Where(i => input.Now - i.Time <= TimeSpan.FromDays(30)).ToList();
 
         foreach (var app in week.Where(i => i.Kind is IncidentKind.AppCrash or IncidentKind.AppHang).GroupBy(i => i.Subject, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() >= 3))
-            findings.Add(new Finding("crash." + app.Key.ToLowerInvariant(), FindingSeverity.Attention, Loc.T("finding.crash.title", app.Key, app.Count()),
+            findings.Add(WithChanges(input, incidents.Where(i => i.Kind is IncidentKind.AppCrash or IncidentKind.AppHang && i.Subject.Equals(app.Key, StringComparison.OrdinalIgnoreCase)).ToList(),
+                "crash." + app.Key.ToLowerInvariant(), FindingSeverity.Attention, Loc.T("finding.crash.title", app.Key, app.Count()),
                 Loc.T("finding.crash.why"), Loc.T("finding.crash.do"),
-                Evidence(("evidence.last", Format.DateTime(app.Max(i => i.Time))), ("evidence.reason", app.MaxBy(i => i.Time)!.Explanation)), FindingTarget.Events));
+                Evidence(("evidence.last", Format.DateTime(app.Max(i => i.Time))), ("evidence.reason", app.MaxBy(i => i.Time)!.Explanation))));
 
         var bsod = month.Where(i => i.Kind == IncidentKind.BlueScreen).ToList();
         if (bsod.Count > 0)
-            findings.Add(new Finding("bsod", bsod.Count > 1 ? FindingSeverity.Critical : FindingSeverity.Attention, Loc.T("finding.bsod.title", bsod.Count),
+            findings.Add(WithChanges(input, incidents.Where(i => i.Kind == IncidentKind.BlueScreen).ToList(),
+                "bsod", bsod.Count > 1 ? FindingSeverity.Critical : FindingSeverity.Attention, Loc.T("finding.bsod.title", bsod.Count),
                 bsod.MaxBy(i => i.Time)!.Explanation, Loc.T("finding.bsod.do"),
-                Evidence(("evidence.last", Format.DateTime(bsod.Max(i => i.Time))), ("evidence.stopcode", bsod.MaxBy(i => i.Time)!.Subject)), FindingTarget.Events));
+                Evidence(("evidence.last", Format.DateTime(bsod.Max(i => i.Time))), ("evidence.stopcode", bsod.MaxBy(i => i.Time)!.Subject)), keepWhy: true));
 
         var shutdowns = month.Where(i => i.Kind == IncidentKind.UnexpectedShutdown).ToList();
         if (shutdowns.Count >= 2)
@@ -132,6 +139,20 @@ public static class DiagnosticEngine
 
         AddHardware(month, IncidentKind.HardwareError, "hardware", findings);
         AddHardware(month, IncidentKind.DiskError, "diskerror", findings);
+    }
+
+    /// <summary>Adds the changes that directly preceded the failures, if the log shows that they were absent before.</summary>
+    private static Finding WithChanges(DiagnosticInput input, IReadOnlyList<Incident> all, string id, FindingSeverity severity,
+        string title, string why, string suggestion, List<KeyValuePair<string, string>> evidence, bool keepWhy = false)
+    {
+        var suspects = ChangeCorrelator.Suspects(all, input.Changes, input.IncidentsSince);
+        if (suspects.Count == 0) return new Finding(id, severity, title, why, suggestion, evidence, FindingTarget.Events);
+
+        var first = all.Min(i => i.Time);
+        var quiet = (int)(first - input.IncidentsSince!.Value).TotalDays;
+        evidence.Add(new(Loc.T("evidence.first"), Format.DateTime(first)));
+        evidence.AddRange(suspects.Select(c => new KeyValuePair<string, string>(Loc.T("evidence.change"), $"{c.Describe()} · {c.DescribeTime()}")));
+        return new Finding(id, severity, title, (keepWhy ? why + " " : "") + Loc.T("finding.change.why", quiet), Loc.T("finding.change.do." + suspects[0].Kind), evidence, FindingTarget.Events);
     }
 
     private static void AddHardware(List<Incident> month, IncidentKind kind, string key, List<Finding> findings)
@@ -162,8 +183,11 @@ public static class DiagnosticEngine
         var recent = Median(boots.Take(3).Select(b => b.TotalMs));
         var earlier = Median(boots.Skip(3).Take(10).Select(b => b.TotalMs));
         if (recent < earlier * 1.3 || recent - earlier < 5000) return;
+        // Entries that appeared after the last fast start and before the newest slow one.
+        var arrivals = input.Changes.Where(c => c is { Kind: InventoryKind.Startup, Type: ChangeType.Added }
+            && c.When.From >= boots[3].Time && c.When.To <= boots[0].Time).Select(c => c.Name).Take(4);
         findings.Add(new Finding("boot.trend", FindingSeverity.Attention, Loc.T("finding.boot.title"), Loc.T("finding.boot.why"), Loc.T("finding.boot.do"),
-            Evidence(("evidence.boot.recent", Format.Milliseconds(recent)), ("evidence.boot.earlier", Format.Milliseconds(earlier))), FindingTarget.Startup));
+            Evidence(("evidence.boot.recent", Format.Milliseconds(recent)), ("evidence.boot.earlier", Format.Milliseconds(earlier)), ("evidence.boot.added", string.Join(", ", arrivals))), FindingTarget.Startup));
     }
 
     private static void BusyProcesses(DiagnosticInput input, List<Finding> findings)

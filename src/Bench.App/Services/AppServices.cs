@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using Bench.Core.Actions;
+using Bench.Core.Changes;
 using Bench.Core.Data;
 using Bench.Core.Events;
 using Bench.Core.Machine;
@@ -17,7 +18,7 @@ public sealed class AppServices : IDisposable
 {
     public AppServices(
         string dataFolder, ISystemProbe system, IProcessProbe processes, IStartupStore startup, IEventSource events,
-        INetworkProbe network, IRecycleBin recycleBin, IReadOnlyList<CleanupTarget> cleanupTargets)
+        IInventoryProbe inventory, INetworkProbe network, IRecycleBin recycleBin, IReadOnlyList<CleanupTarget> cleanupTargets)
     {
         DataFolder = dataFolder;
         var database = new BenchDatabase(Path.Combine(dataFolder, "bench.db"));
@@ -31,7 +32,7 @@ public sealed class AppServices : IDisposable
         Journal = new ActionJournal(database);
         Cleanup = new CleanupService(database, Journal, Path.Combine(dataFolder, "Quarantine"), cleanupTargets);
         Monitor = new MonitorService(system, processes, Metrics);
-        Diagnostics = new DiagnosticsService(system, startup, events, new BootStore(database), Monitor);
+        Diagnostics = new DiagnosticsService(system, startup, events, new BootStore(database), new ChangeTracker(database, inventory), Monitor);
     }
 
     public static string DefaultDataFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bench");
@@ -53,7 +54,7 @@ public sealed class AppServices : IDisposable
     public DiagnosticsService Diagnostics { get; }
 
     public static AppServices CreateDefault() => new(DefaultDataFolder, new SystemProbe(), new ProcessProbe(), new StartupStore(),
-        new EventSource(), new NetworkProbe(), new RecycleBin(), CleanupService.DefaultTargets());
+        new EventSource(), new InventoryProbe(new StartupStore()), new NetworkProbe(), new RecycleBin(), CleanupService.DefaultTargets());
 
     public void Dispose() => Monitor.Dispose();
 

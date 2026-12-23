@@ -7,8 +7,6 @@ namespace Bench.Platform;
 
 public sealed class EventSource : IEventSource
 {
-    private const int MaxEvents = 5000;
-
     private static readonly (string Log, string Filter)[] Queries =
     [
         ("Application", """
@@ -75,10 +73,25 @@ public sealed class EventSource : IEventSource
         }
     }
 
+    public DateTimeOffset? ReadLogStart()
+    {
+        // Both logs must reach back that far, so the shorter one decides.
+        DateTimeOffset? start = null;
+        foreach (var log in new[] { "Application", "System" })
+        {
+            using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName));
+            using var oldest = reader.ReadEvent();
+            if (oldest?.TimeCreated is not { } time) return null;
+            if (start is null || time > start.Value.LocalDateTime) start = new DateTimeOffset(time);
+        }
+
+        return start;
+    }
+
     private static IEnumerable<EventRecord> Read(string log, string query)
     {
         using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, query) { ReverseDirection = true });
-        for (var i = 0; i < MaxEvents && reader.ReadEvent() is { } record; i++) yield return record;
+        for (var i = 0; i < IEventSource.MaxEventsPerLog && reader.ReadEvent() is { } record; i++) yield return record;
     }
 
     private static Dictionary<string, string> NamedData(string xml)

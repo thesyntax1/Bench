@@ -62,6 +62,7 @@ public partial class App : Application
         _showRegistration = ThreadPool.RegisterWaitForSingleObject(_show, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, Timeout.Infinite, false);
         services.Monitor.Start();
         _ = Task.Run(() => PurgeExpired(services));
+        _ = Task.Run(() => WatchChangesAsync(services));
 
         if (_startHidden && services.Settings.KeepRunning) GoToTray();
         else ShowWindow();
@@ -77,6 +78,12 @@ public partial class App : Application
         {
             Log.Error("Quarantine maintenance failed", ex);
         }
+    }
+
+    private static async Task WatchChangesAsync(AppServices services)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
+        while (await timer.WaitForNextTickAsync().ConfigureAwait(false)) services.Diagnostics.CheckForChanges();
     }
 
     private void ShowWindow()
