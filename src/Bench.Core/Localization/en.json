@@ -792,7 +792,7 @@
   "security.clear": "No setting needs fixing",
   "security.one": "1 setting needs fixing",
   "security.many": "{0} settings need fixing",
-  "security.unread": "{0} settings could not be read on this PC and were not judged.",
+  "security.unread": "Settings that could not be read on this PC and were not judged: {0}.",
   "security.open": "Open setting",
   "security.account": "{0} (last sign-in {1})",
   "security.limit": "This list checks settings. It does not scan for viruses.",
