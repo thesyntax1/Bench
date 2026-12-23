@@ -7,11 +7,11 @@ using Microsoft.Win32;
 
 namespace Bench.App.ViewModels;
 
-public sealed record StorageRow(StorageNode? Node, string Name, string Size, string Detail, double Share);
+public sealed record StorageRow(StorageNode? Node, string Name, string Size, string Detail, double Share) : Row;
 
-public sealed record LargeFileRow(string Name, string Folder, string Size, string Path);
+public sealed record LargeFileRow(string Name, string Folder, string Size, string Path) : Row;
 
-public sealed record CategoryRow(string Name, string Size, double Share);
+public sealed record CategoryRow(string Name, string Size, double Share) : Row;
 
 public sealed record DriveChoice(string Path, string Label);
 

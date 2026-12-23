@@ -25,6 +25,8 @@ public sealed class ProcessRow(ProcessGroup group) : ObservableObject
     }
 }
 
+public sealed record InsightRow(string Text, bool NeedsAttention) : Row;
+
 public sealed class ProcessesViewModel : PageViewModel
 {
     private string? _identified;
@@ -61,7 +63,7 @@ public sealed class ProcessesViewModel : PageViewModel
     public ProcessIdentity? Identity { get; private set => Set(ref field, value); }
     public string DetailTitle { get; private set => Set(ref field, value); } = "";
     public string DetailSubtitle { get; private set => Set(ref field, value); } = "";
-    public IReadOnlyList<ProcessInsight> Insights { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<InsightRow> Insights { get; private set => Set(ref field, value); } = [];
     public IReadOnlyList<ChartPoint> MemoryHistory { get; private set => Set(ref field, value); } = [];
     public IReadOnlyList<Fact> Facts { get; private set => Set(ref field, value); } = [];
     public string ProtectedNote { get; private set => Set(ref field, value); } = "";
@@ -123,7 +125,7 @@ public sealed class ProcessesViewModel : PageViewModel
         DetailTitle = Identity?.Description ?? group.Name;
         DetailSubtitle = Identity?.Publisher is { } publisher ? $"{group.Name} · {publisher}" : group.Name;
         var insights = Services.Diagnostics.Explain(group);
-        if (!insights.SequenceEqual(Insights)) Insights = insights;
+        if (!insights.Select(i => i.Text).SequenceEqual(Insights.Select(i => i.Text))) Insights = insights.Select(i => new InsightRow(i.Text, i.NeedsAttention)).ToList();
         MemoryHistory = Services.Monitor.History(group.Name).Select(p => new ChartPoint(p.Time, p.MemoryBytes / (1024.0 * 1024))).ToList();
         ProtectedNote = ProcessInsights.IsProtected(group.Name) ? Loc.T("proc.protected") : "";
         Facts =

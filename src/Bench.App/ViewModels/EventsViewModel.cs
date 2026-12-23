@@ -1,3 +1,4 @@
+using Bench.App.Infrastructure;
 using Bench.App.Services;
 using Bench.Core.Changes;
 using Bench.Core.Events;
@@ -5,11 +6,11 @@ using Bench.Core.Localization;
 
 namespace Bench.App.ViewModels;
 
-public sealed record IncidentRow(string Time, string Title, string Explanation, string KindLabel, IncidentSeverity? Severity, IReadOnlyList<KeyValuePair<string, string>> Details);
+public sealed record IncidentRow(string Time, string Title, string Explanation, string KindLabel, IncidentSeverity? Severity, IReadOnlyList<KeyValuePair<string, string>> Details) : Row;
 
-public sealed record IncidentDay(string Day, IReadOnlyList<IncidentRow> Rows);
+public sealed record IncidentDay(string Day, IReadOnlyList<IncidentRow> Rows) : Row;
 
-public sealed record DayBar(string Tooltip, double Height, bool HasMajor);
+public sealed record DayBar(string Tooltip, double Height, bool HasMajor) : Row;
 
 public sealed class EventsViewModel(AppServices services, IShell shell) : PageViewModel(services, shell)
 {

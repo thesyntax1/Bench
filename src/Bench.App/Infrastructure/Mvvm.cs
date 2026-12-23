@@ -73,3 +73,15 @@ public sealed class AsyncCommand(Func<object?, Task> execute, Action<Exception> 
         }
     }
 }
+
+/// <summary>
+/// Base of everything shown in a list. WPF keeps the accessibility element of a row for the next row that is equal
+/// to it, including the discarded controls inside. With the value equality of records an unchanged row would thus
+/// disappear for screen readers after every refresh, so two rows are equal only when they are the same object.
+/// </summary>
+public abstract record Row
+{
+    public virtual bool Equals(Row? other) => ReferenceEquals(this, other);
+
+    public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
+}

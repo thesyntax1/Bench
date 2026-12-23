@@ -23,7 +23,7 @@ public sealed class StartupRow(StartupItem item) : ObservableObject
     public void Resync() => Raise(nameof(IsEnabled));
 }
 
-public sealed record BootBar(string Label, string Value, double Height);
+public sealed record BootBar(string Label, string Value, double Height) : Row;
 
 public sealed class StartupViewModel : PageViewModel
 {

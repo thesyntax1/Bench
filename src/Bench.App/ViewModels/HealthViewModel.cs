@@ -1,13 +1,14 @@
 using Bench.App.Controls;
+using Bench.App.Infrastructure;
 using Bench.App.Services;
 using Bench.Core.Localization;
 using Bench.Core.Machine;
 
 namespace Bench.App.ViewModels;
 
-public sealed record VolumeRow(string Name, string Detail, double UsedPercent, bool IsLow);
+public sealed record VolumeRow(string Name, string Detail, double UsedPercent, bool IsLow) : Row;
 
-public sealed record DiskRow(string Name, string Detail, string State, DiskHealth Health);
+public sealed record DiskRow(string Name, string Detail, string State, DiskHealth Health) : Row;
 
 public sealed class HealthViewModel(AppServices services, IShell shell) : PageViewModel(services, shell)
 {

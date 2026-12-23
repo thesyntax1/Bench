@@ -149,6 +149,7 @@ if ($Repair) {
     Start-Sleep -Seconds 1
     Invoke-Button (Find-ById 'Confirm')
     if ((Wait-Job 'disk' 5) -notmatch 'No file system errors') { throw 'The disk check gave no result' }
+    if (-not (Find-ById 'Check C:')) { throw 'An unchanged drive disappeared for screen readers' }
 }
 
 $pages[0].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()

@@ -57,4 +57,4 @@ public abstract class PageViewModel(AppServices services, IShell shell) : Observ
 }
 
 /// <summary>A label with a value, used wherever facts are listed.</summary>
-public sealed record Fact(string Label, string Value);
+public sealed record Fact(string Label, string Value) : Row;

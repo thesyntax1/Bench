@@ -9,9 +9,9 @@ namespace Bench.App.ViewModels;
 
 public enum ResultLevel { Good, Warning, Bad, Unknown }
 
-public sealed record ResultRow(string Title, string Text, string Files, ResultLevel Level);
+public sealed record ResultRow(string Title, string Text, string Files, ResultLevel Level) : Row;
 
-public sealed record DriveRow(string Volume, string Name, string Text, ResultLevel Level);
+public sealed record DriveRow(string Volume, string Name, string Text, ResultLevel Level) : Row;
 
 public sealed class RepairViewModel : PageViewModel
 {
