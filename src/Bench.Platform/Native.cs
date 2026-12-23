@@ -168,6 +168,9 @@ internal static class Native
     [DllImport("user32.dll")]
     public static extern uint GetWindowThreadProcessId(nint window, out uint process);
 
+    [DllImport("user32.dll", EntryPoint = "GetClassNameW", ExactSpelling = true)]
+    public static extern unsafe int GetClassName(nint window, char* name, int size);
+
     [DllImport("dwmapi.dll")]
     public static extern int DwmGetWindowAttribute(nint window, int attribute, out int value, int size);
 }

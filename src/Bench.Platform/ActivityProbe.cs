@@ -61,9 +61,19 @@ public sealed class ActivityProbe : IActivityProbe
             // Windows suspends store apps in the background and hides their windows. Those are no freezes.
             if (!Native.IsWindowVisible(window) || !Native.IsHungAppWindow(window)) return true;
             if (Native.DwmGetWindowAttribute(window, cloaked, out var hidden, sizeof(int)) == 0 && hidden != 0) return true;
+            // Windows covers a frozen window with a copy of its own. Its owner, dwm.exe, has not frozen.
+            if (IsGhost(window)) return true;
             if (Native.GetWindowThreadProcessId(window, out var process) != 0 && !hung.Contains((int)process)) hung.Add((int)process);
             return true;
         }, 0);
         return hung;
+    }
+
+    private static unsafe bool IsGhost(nint window)
+    {
+        const int size = 16;
+        var name = stackalloc char[size];
+        var length = Native.GetClassName(window, name, size);
+        return new ReadOnlySpan<char>(name, Math.Max(0, length)).SequenceEqual("Ghost");
     }
 }

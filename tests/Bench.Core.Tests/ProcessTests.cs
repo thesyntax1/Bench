@@ -55,4 +55,16 @@ public class ProcessTests
         var group = new ProcessGroup("a.exe", [Sample(1, "a.exe", 1)], 90, 10 * Mb, 0, 10, TimeSpan.Zero);
         Assert.Equal(InsightKind.Collecting, Assert.Single(ProcessInsights.Explain(group, [], 16UL << 30)).Kind);
     }
+
+    [Fact]
+    public void Load_of_a_speed_test_is_not_kept_as_history()
+    {
+        var tracker = new ProcessTracker(1);
+        for (var i = 0; i <= 30; i++) tracker.Update(Start.AddSeconds(i * 2), [Sample(1, "bench.exe", i * 2)], record: false);
+        Assert.Equal(100, Assert.Single(tracker.Groups).CpuPercent, 1);
+        Assert.Empty(tracker.History("bench.exe"));
+        for (var i = 31; i <= 40; i++) tracker.Update(Start.AddSeconds(i * 2), [Sample(1, "bench.exe", 60)]);
+        Assert.All(tracker.History("bench.exe"), p => Assert.Equal(0, p.CpuPercent, 1));
+        Assert.NotEmpty(tracker.History("bench.exe"));
+    }
 }

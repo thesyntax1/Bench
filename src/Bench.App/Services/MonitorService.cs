@@ -77,7 +77,7 @@ public sealed class MonitorService(ISystemProbe system, IProcessProbe processes,
         {
             _samples.Enqueue(sample);
             while (_samples.Count > Capacity) _samples.Dequeue();
-            _tracker.Update(sample.Time, list);
+            _tracker.Update(sample.Time, list, record: !freezes.Paused);
             groups = _tracker.Groups;
         }
 

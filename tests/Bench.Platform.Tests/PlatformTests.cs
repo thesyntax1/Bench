@@ -207,6 +207,12 @@ public class PlatformTests
                 Thread.Sleep(500);
                 return probe.Read().NotResponding.Contains(Environment.ProcessId);
             }, TimeSpan.FromSeconds(15)));
+
+            // By now Windows has covered the window with a copy that belongs to dwm.exe.
+            Thread.Sleep(3000);
+            var frozen = probe.Read().NotResponding;
+            Assert.Contains(Environment.ProcessId, frozen);
+            Assert.DoesNotContain(Process.GetProcessesByName("dwm"), p => frozen.Contains(p.Id));
         }
         finally
         {

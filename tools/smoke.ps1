@@ -157,6 +157,7 @@ Invoke-Button (Find-ById 'ReportFreeze')
 Wait-For 'A record of the reported freeze' 30 { (Get-Texts 60) -match 'Reported by you|Sen bildirdin' }
 Save-Screen 'freeze-reported'
 Write-Result 'Freeze reported' (Get-Texts 60)
+if ((Get-Texts 60) -match 'The window of dwm|dwm\.exe penceresi') { throw 'The window manager was blamed for the frozen window' }
 
 Show-Page 'performance'
 Invoke-Button (Find-ById 'RunTest')
@@ -178,6 +179,7 @@ Invoke-Button (Find-ById 'CompareFinish')
 Wait-For 'The second measurement' 240 { Find-ById 'CompareSummary' }
 Save-Screen 'compare-done'
 Write-Result 'Comparison' (Get-Texts 90)
+if ((Get-Texts 90) -match 'Bench\.exe') { throw 'Bench took its own speed test for a problem' }
 
 if ($Repair) {
     Show-Page 'repair'

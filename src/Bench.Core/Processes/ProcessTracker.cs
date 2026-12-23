@@ -16,7 +16,8 @@ public sealed class ProcessTracker(int logicalCores)
 
     public IReadOnlyList<ProcessGroup> Groups { get; private set; } = [];
 
-    public IReadOnlyList<ProcessGroup> Update(DateTimeOffset now, IReadOnlyList<ProcessSample> samples)
+    /// <param name="record">False while a speed test loads the PC on purpose, so that load is never explained as a problem.</param>
+    public IReadOnlyList<ProcessGroup> Update(DateTimeOffset now, IReadOnlyList<ProcessSample> samples, bool record = true)
     {
         var elapsed = (now - _previousTime).TotalSeconds;
         var hasBaseline = _previous.Count > 0 && elapsed > 0.2;
@@ -48,7 +49,7 @@ public sealed class ProcessTracker(int logicalCores)
             groups.Add(new ProcessGroup(name, b.Processes, cpu, b.Memory, io, b.Handles, b.CpuTime) { HardFaultsPerSecond = hasBaseline ? b.HardFaults / elapsed : 0 });
         }
 
-        if (hasBaseline) Record(now, groups);
+        if (hasBaseline && record) Record(now, groups);
         _previous = current;
         _previousTime = now;
         return Groups = groups;
