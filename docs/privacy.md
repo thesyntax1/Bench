@@ -15,10 +15,13 @@ Program yalnızca **Ağ testi** başlatıldığında internete çıkar. Bağland
 - `www.msftconnecttest.com`: Windows'un da kullandığı bağlantı denetimi
 - `1.1.1.1`: DNS ve gecikme ölçümü
 
+Ayrıca sistem dosyaları onarılırken Windows, bozuk parçaların özgün kopyalarını Windows Update'ten indirebilir. Bu indirmeyi Bench değil, Windows yapar.
+
 ## Yetki
 
 - Program yönetici yetkisi olmadan çalışır.
 - Tüm kullanıcıları etkileyen bir başlangıç kaydını değiştirmek için Windows'tan izin istenir. Yükseltilen işlem yalnızca var olan bir kaydı açar veya kapatır ve kapanır.
+- Onarım sayfasındaki denetim ve onarımlar için de izin istenir. Yükseltilen işlem yalnızca sabit bir iş adı ve sürücü harfi kabul eder, Windows'un kendi araçlarını tam yoluyla çalıştırır ve bitince kapanır.
 - Program `Program Files` altına kurulur; bu klasörü yönetici olmayan bir kullanıcı veya program değiştiremez.
 
 ## Değişiklikler
@@ -30,6 +33,8 @@ Program yalnızca **Ağ testi** başlatıldığında internete çıkar. Bağland
 | Saklanan dosyaları kalıcı silme | Hayır |
 | Geri Dönüşüm Kutusu'nu boşaltma | Hayır |
 | DNS önbelleğini temizleme | Hayır. Windows önbelleği kendisi yeniden doldurur |
+| Sistem dosyalarını onarma | Hayır. Bozuk dosyalar özgün kopyalarıyla değiştirilir; onarım başladıktan sonra yarıda kesilmez |
+| Disk denetimi | Hayır. Windows, disk kullanımdayken düzeltebildiği hataları hemen düzeltir |
 | Uygulamayı sonlandırma | Hayır. Windows'un ihtiyaç duyduğu işlemler için sunulmaz |
 
 Geri alınamayan işlemler, onay ekranında böyle belirtilir.

@@ -15,8 +15,22 @@ Arayüz Türkçe ve İngilizcedir.
 | Uygulamalar | Hangi uygulama ne kadar kaynak kullanıyor ve neden |
 | Hata geçmişi | Çökmeler, mavi ekranlar ve donanım hataları; kurulan, güncellenen ve kaldırılan program ve sürücülerle aynı zaman çizelgesinde |
 | Ağ testi | Bağdaştırıcı, modem, DNS, internet ve gecikme; ilk kopan halkayı söyler |
+| Onarım | Bozuk Windows sistem dosyalarını ve disk hatalarını bulur, onayınla onarır |
 | Temizlik ve geri alma | Eski geçici dosyalar, işlem geçmişi ve geri alma |
 | Rapor | HTML veya JSON; bilgisayar ve kullanıcı adı istenirse gizlenir |
+
+Pencere kapalıyken arka planda çalışabilir ve yeni bir sorun çıktığında bir kez bildirir.
+
+## Komut satırı
+
+Uzaktan destek ve betikler için pencere açmadan rapor alınır:
+
+```powershell
+$p = Start-Process "$env:ProgramFiles\Bench\Bench.exe" '--report', 'C:\rapor.json' -Wait -PassThru
+$p.ExitCode
+```
+
+Dosya uzantısı `.html` veya `.json` olur. Bilgisayar ve kullanıcı adı gizlenir; gizlenmesin istenirse sona `--with-names` eklenir. Çıkış kodu: 0 başarılı, 1 hata, 2 yanlış parametre.
 
 ## İlkeler
 

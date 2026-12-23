@@ -4,10 +4,12 @@ using System.Reflection;
 using Bench.Core.Actions;
 using Bench.Core.Changes;
 using Bench.Core.Data;
+using Bench.Core.Diagnostics;
 using Bench.Core.Events;
 using Bench.Core.Machine;
 using Bench.Core.Network;
 using Bench.Core.Processes;
+using Bench.Core.Repair;
 using Bench.Core.Startup;
 using Bench.Platform;
 
@@ -18,7 +20,7 @@ public sealed class AppServices : IDisposable
 {
     public AppServices(
         string dataFolder, ISystemProbe system, IProcessProbe processes, IStartupStore startup, IEventSource events,
-        IInventoryProbe inventory, INetworkProbe network, IRecycleBin recycleBin, IReadOnlyList<CleanupTarget> cleanupTargets)
+        IInventoryProbe inventory, INetworkProbe network, IRepairService repair, IRecycleBin recycleBin, IReadOnlyList<CleanupTarget> cleanupTargets)
     {
         DataFolder = dataFolder;
         var database = new BenchDatabase(Path.Combine(dataFolder, "bench.db"));
@@ -28,11 +30,15 @@ public sealed class AppServices : IDisposable
         Network = network;
         RecycleBin = recycleBin;
         Metrics = new MetricStore(database);
-        Settings = new AppSettings(new SettingsStore(database));
+        var settings = new SettingsStore(database);
+        Settings = new AppSettings(settings);
         Journal = new ActionJournal(database);
         Cleanup = new CleanupService(database, Journal, Path.Combine(dataFolder, "Quarantine"), cleanupTargets);
         Monitor = new MonitorService(system, processes, Metrics);
-        Diagnostics = new DiagnosticsService(system, startup, events, new BootStore(database), new ChangeTracker(database, inventory), Monitor);
+        var repairs = new RepairHistory(settings);
+        Diagnostics = new DiagnosticsService(system, startup, events, new BootStore(database), new ChangeTracker(database, inventory), repairs, Monitor);
+        Repairs = new RepairSession(repair, repairs, Journal, Diagnostics);
+        Alerts = new AlertPolicy(settings);
     }
 
     public static string DefaultDataFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bench");
@@ -52,9 +58,11 @@ public sealed class AppServices : IDisposable
     public CleanupService Cleanup { get; }
     public MonitorService Monitor { get; }
     public DiagnosticsService Diagnostics { get; }
+    public RepairSession Repairs { get; }
+    public AlertPolicy Alerts { get; }
 
     public static AppServices CreateDefault() => new(DefaultDataFolder, new SystemProbe(), new ProcessProbe(), new StartupStore(),
-        new EventSource(), new InventoryProbe(new StartupStore()), new NetworkProbe(), new RecycleBin(), CleanupService.DefaultTargets());
+        new EventSource(), new InventoryProbe(new StartupStore()), new NetworkProbe(), new RepairService(), new RecycleBin(), CleanupService.DefaultTargets());
 
     public void Dispose() => Monitor.Dispose();
 

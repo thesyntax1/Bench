@@ -35,6 +35,10 @@ public class LocalizationTests
         Check<Bench.Core.Actions.ActionState>("action.state.");
         Check<Bench.Core.Actions.ActionKind>("action.kind.");
         Check<Storage.FileCategory>("storage.category.");
+        Check<Bench.Core.Repair.RepairStage>("repair.stage.");
+        Check<Bench.Core.Repair.RepairStage>("repair.checking.");
+        Check<Bench.Core.Repair.StageOutcome>("repair.result.Image.");
+        Check<Bench.Core.Repair.StageOutcome>("repair.result.Files.");
 
         static void Check<T>(string prefix) where T : struct, Enum => Assert.All(Enum.GetNames<T>(), n => Assert.True(Loc.Has(prefix + n), prefix + n));
     }

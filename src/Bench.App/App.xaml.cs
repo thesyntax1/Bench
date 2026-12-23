@@ -11,6 +11,7 @@ namespace Bench.App;
 
 public partial class App : Application
 {
+    private static readonly TimeSpan WatchInterval = TimeSpan.FromHours(1);
     private readonly EventWaitHandle _show;
     private readonly bool _startHidden;
     private AppServices? _services;
@@ -60,9 +61,10 @@ public partial class App : Application
         ThemeService.Apply(services.Settings.Theme);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
         _showRegistration = ThreadPool.RegisterWaitForSingleObject(_show, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, Timeout.Infinite, false);
+        services.Repairs.Finished += OnRepairFinished;
         services.Monitor.Start();
         _ = Task.Run(() => PurgeExpired(services));
-        _ = Task.Run(() => WatchChangesAsync(services));
+        _ = WatchAsync(services);
 
         if (_startHidden && services.Settings.KeepRunning) GoToTray();
         else ShowWindow();
@@ -80,10 +82,33 @@ public partial class App : Application
         }
     }
 
-    private static async Task WatchChangesAsync(AppServices services)
+    /// <summary>With the window open only changes are recorded; in the notification area new problems are announced.</summary>
+    private async Task WatchAsync(AppServices services)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
-        while (await timer.WaitForNextTickAsync().ConfigureAwait(false)) services.Diagnostics.CheckForChanges();
+        // Right after sign-in the PC is busy and its readings say little.
+        var wait = _startHidden ? TimeSpan.FromMinutes(5) : WatchInterval;
+        while (true)
+        {
+            await Task.Delay(wait);
+            wait = WatchInterval;
+            if (_tray is null)
+            {
+                await Task.Run(services.Diagnostics.CheckForChanges);
+                continue;
+            }
+
+            try
+            {
+                await services.Diagnostics.RefreshAsync();
+                var news = services.Alerts.Update(services.Diagnostics.Evaluate(), DateTimeOffset.Now);
+                if (news.Count > 0 && services.Settings.Notify)
+                    _tray?.Notify(Loc.T("alert.title"), string.Join(Environment.NewLine, news.Take(3).Select(f => f.Title)), warning: true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Background check failed", ex);
+            }
+        }
     }
 
     private void ShowWindow()
@@ -107,8 +132,30 @@ public partial class App : Application
     {
         (_window?.DataContext as MainViewModel)?.Detach();
         _window = null;
-        if (_services is { Settings.KeepRunning: true }) GoToTray();
-        else Shutdown();
+        // A check or repair that is under way still has to be recorded and reported.
+        var repairing = _services is { Repairs.IsRunning: true };
+        if (!repairing && _services is not { Settings.KeepRunning: true })
+        {
+            Shutdown();
+            return;
+        }
+
+        // Whatever the window has just shown is no news.
+        _services!.Alerts.Update(_services.Diagnostics.Evaluate(), DateTimeOffset.Now);
+        GoToTray();
+        if (repairing) _tray!.Notify(Loc.T("nav.repair"), Loc.T("alert.repairing"), warning: false);
+    }
+
+    private async void OnRepairFinished(string? message, bool good)
+    {
+        if (message is not null && _window?.DataContext is MainViewModel model) model.Notify(message, good ? NoticeKind.Success : NoticeKind.Error);
+        if (_tray is null) return;
+        if (message is not null) _tray.Notify(Loc.T("nav.repair"), message, warning: !good);
+        if (_services!.Settings.KeepRunning) return;
+
+        // The notification disappears together with the icon, so leave time to read and click it.
+        await Task.Delay(TimeSpan.FromMinutes(1));
+        if (_window is null && !_services.Repairs.IsRunning) Shutdown();
     }
 
     /// <summary>The window is released rather than hidden, so background use costs only the sampler.</summary>

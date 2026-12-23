@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Bench.Core.Startup;
@@ -14,7 +13,6 @@ public sealed class StartupStore : IStartupStore
     private const string RunPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunPath32 = @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run";
     private const string ApprovedPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\";
-    private const int UserCancelledElevation = 1223;
 
     public IReadOnlyList<StartupEntry> Read()
     {
@@ -64,20 +62,9 @@ public sealed class StartupStore : IStartupStore
 
     private static void SetElevated(string entryId, bool enabled)
     {
-        var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" };
-        start.ArgumentList.Add(HelperSwitch);
-        start.ArgumentList.Add(entryId);
-        start.ArgumentList.Add(enabled ? "on" : "off");
-        try
-        {
-            using var helper = Process.Start(start) ?? throw new InvalidOperationException("The elevated helper did not start.");
-            helper.WaitForExit();
-            if (helper.ExitCode != 0) throw new InvalidOperationException($"The elevated helper failed with code {helper.ExitCode}.");
-        }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == UserCancelledElevation)
-        {
-            throw new OperationCanceledException("Elevation was declined.", ex);
-        }
+        using var helper = Elevation.Start(HelperSwitch, entryId, enabled ? "on" : "off");
+        helper.WaitForExit();
+        if (helper.ExitCode != 0) throw new InvalidOperationException($"The elevated helper failed with code {helper.ExitCode}.");
     }
 
     private static void ReadRunKey(List<StartupEntry> entries, StartupSource source, RegistryKey hive, string path)

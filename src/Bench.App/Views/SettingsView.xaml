@@ -29,6 +29,15 @@
       </Border>
       <Border Style="{StaticResource Rule}" Padding="0,14">
         <DockPanel>
+          <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Notify}" IsEnabled="{Binding KeepRunning}" AutomationProperties.Name="{i:T settings.notify}" VerticalAlignment="Center" />
+          <StackPanel Margin="0,0,24,0">
+            <TextBlock Text="{i:T settings.notify}" Style="{StaticResource Body}" />
+            <TextBlock Text="{i:T settings.notify.why}" Style="{StaticResource MutedText}" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <Border Style="{StaticResource Rule}" Padding="0,14">
+        <DockPanel>
           <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="{i:T settings.autostart}" VerticalAlignment="Center" />
           <StackPanel Margin="0,0,24,0">
             <TextBlock Text="{i:T settings.autostart}" Style="{StaticResource Body}" />

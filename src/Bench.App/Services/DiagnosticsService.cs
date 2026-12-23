@@ -4,6 +4,7 @@ using Bench.Core.Diagnostics;
 using Bench.Core.Events;
 using Bench.Core.Machine;
 using Bench.Core.Processes;
+using Bench.Core.Repair;
 using Bench.Core.Startup;
 
 namespace Bench.App.Services;
@@ -19,10 +20,11 @@ public sealed record MachineFacts(
     IReadOnlyList<Incident>? Incidents,
     DateTimeOffset? IncidentsSince,
     IReadOnlyList<SystemChange> Changes,
+    IReadOnlyDictionary<string, RepairRecord> Repairs,
     DateTimeOffset Taken);
 
 public sealed class DiagnosticsService(
-    ISystemProbe system, IStartupStore startup, IEventSource events, BootStore boots, ChangeTracker changes, MonitorService monitor)
+    ISystemProbe system, IStartupStore startup, IEventSource events, BootStore boots, ChangeTracker changes, RepairHistory repairs, MonitorService monitor)
 {
     public static readonly TimeSpan IncidentWindow = TimeSpan.FromDays(30);
     private static readonly TimeSpan FirstReadingLimit = TimeSpan.FromSeconds(5);
@@ -72,6 +74,7 @@ public sealed class DiagnosticsService(
             Incidents = facts.Incidents,
             IncidentsSince = facts.IncidentsSince,
             Changes = facts.Changes,
+            Repairs = facts.Repairs,
             Processes = monitor.Groups().Select(g => (g, Explain(g))).ToList(),
         });
     }
@@ -81,9 +84,10 @@ public sealed class DiagnosticsService(
         // One unreadable source must not hide the others, so each is read on its own.
         var performance = Try(events.ReadBootPerformance, BootPerformance.Unavailable);
         var (incidents, since) = Try<(IReadOnlyList<Incident>?, DateTimeOffset?)>(ReadIncidents, (null, null));
-        return new MachineFacts(system.GetSystemInfo(), Try(system.GetVolumes, []), Try(system.GetHardware, HardwareSnapshot.Unavailable),
+        var volumes = Try(system.GetVolumes, []);
+        return new MachineFacts(system.GetSystemInfo(), volumes, Try(system.GetHardware, HardwareSnapshot.Unavailable),
             Try(startup.Read, []), performance, Try(() => ReadBoots(performance), []), incidents, since,
-            Try(ReadChanges, []), DateTimeOffset.Now);
+            Try(ReadChanges, []), Try(() => ReadRepairs(volumes), new Dictionary<string, RepairRecord>()), DateTimeOffset.Now);
     }
 
     private IReadOnlyList<BootRecord> ReadBoots(BootPerformance performance)
@@ -111,6 +115,11 @@ public sealed class DiagnosticsService(
         changes.Check(DateTimeOffset.Now);
         return true;
     }, false);
+
+    /// <summary>Results of drives that are not connected now are left out.</summary>
+    private Dictionary<string, RepairRecord> ReadRepairs(IReadOnlyList<VolumeInfo> volumes) =>
+        volumes.Select(v => v.Root.TrimEnd('\\')).Prepend("").Distinct()
+            .Select(v => (Volume: v, Record: repairs.Read(v))).Where(r => r.Record is not null).ToDictionary(r => r.Volume, r => r.Record!);
 
     private IReadOnlyList<SystemChange> ReadChanges()
     {

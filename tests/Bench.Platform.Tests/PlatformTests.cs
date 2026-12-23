@@ -120,6 +120,16 @@ public class PlatformTests
         Assert.NotEqual("", Assert.Single(probe.Read(InventoryKind.Windows)!).Version);
     }
 
+    [Theory]
+    [InlineData("Format", "-", "Bench.Repair.0123456789abcdef0123456789abcdef")]
+    [InlineData("0", "-", "Bench.Repair.0123456789abcdef0123456789abcdef")]
+    [InlineData("CheckDisk", "C: /f", "Bench.Repair.0123456789abcdef0123456789abcdef")]
+    [InlineData("CheckDisk", "-", "Bench.Repair.0123456789abcdef0123456789abcdef")]
+    [InlineData("CheckWindows", "C:", "Bench.Repair.0123456789abcdef0123456789abcdef")]
+    [InlineData("CheckWindows", "-", "other")]
+    public void Repair_helper_accepts_only_its_fixed_jobs(string job, string volume, string pipe) =>
+        Assert.Equal(2, RepairHelper.Run([RepairHelper.Switch, job, volume, pipe]));
+
     [Fact]
     public void Drivers_are_named_and_versioned_or_unavailable() =>
         Assert.All(new InventoryProbe(new StartupStore()).Read(InventoryKind.Driver) ?? [], d => Assert.True(d.Name.Length > 0 && d.Version.Length > 0));

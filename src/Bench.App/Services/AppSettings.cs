@@ -30,6 +30,13 @@ public sealed class AppSettings(SettingsStore store)
         set => store.Set("keepRunning", value ? "1" : "0");
     }
 
+    /// <summary>Notify about new problems while only the notification-area icon is visible.</summary>
+    public bool Notify
+    {
+        get => store.Get("notify") != "0";
+        set => store.Set("notify", value ? "1" : "0");
+    }
+
     /// <summary>Stored in the user's Run key, so it appears in the product's own startup list like any other entry.</summary>
     public bool StartWithWindows
     {

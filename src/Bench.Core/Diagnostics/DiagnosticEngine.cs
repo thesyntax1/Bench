@@ -3,6 +3,7 @@ using Bench.Core.Events;
 using Bench.Core.Localization;
 using Bench.Core.Machine;
 using Bench.Core.Processes;
+using Bench.Core.Repair;
 using Bench.Core.Startup;
 
 namespace Bench.Core.Diagnostics;
@@ -22,6 +23,9 @@ public sealed record DiagnosticInput
     /// <summary>Start of the period <see cref="Incidents"/> covers.</summary>
     public DateTimeOffset? IncidentsSince { get; init; }
     public IReadOnlyList<SystemChange> Changes { get; init; } = [];
+
+    /// <summary>Latest results of the repair page, by drive; the empty key is Windows itself.</summary>
+    public IReadOnlyDictionary<string, RepairRecord> Repairs { get; init; } = new Dictionary<string, RepairRecord>();
     public IReadOnlyList<(ProcessGroup Group, IReadOnlyList<ProcessInsight> Insights)> Processes { get; init; } = [];
 }
 
@@ -42,6 +46,7 @@ public static class DiagnosticEngine
         Temperature(input, findings);
         BatteryWear(input, findings);
         Crashes(input, findings);
+        Damage(input, findings);
         StartupLoad(input, findings);
         BootTrend(input, findings);
         BusyProcesses(input, findings);
@@ -138,7 +143,7 @@ public static class DiagnosticEngine
                 Evidence(("evidence.last", Format.DateTime(shutdowns.Max(i => i.Time)))), FindingTarget.Events));
 
         AddHardware(month, IncidentKind.HardwareError, "hardware", findings);
-        AddHardware(month, IncidentKind.DiskError, "diskerror", findings);
+        AddHardware(month, IncidentKind.DiskError, "diskerror", findings, FindingTarget.Repair);
     }
 
     /// <summary>Adds the changes that directly preceded the failures, if the log shows that they were absent before.</summary>
@@ -155,13 +160,25 @@ public static class DiagnosticEngine
         return new Finding(id, severity, title, (keepWhy ? why + " " : "") + Loc.T("finding.change.why", quiet), Loc.T("finding.change.do." + suspects[0].Kind), evidence, FindingTarget.Events);
     }
 
-    private static void AddHardware(List<Incident> month, IncidentKind kind, string key, List<Finding> findings)
+    private static void AddHardware(List<Incident> month, IncidentKind kind, string key, List<Finding> findings, FindingTarget target = FindingTarget.Events)
     {
         var items = month.Where(i => i.Kind == kind).ToList();
         if (items.Count == 0) return;
         findings.Add(new Finding(key, items.Any(i => i.Severity == IncidentSeverity.Critical) ? FindingSeverity.Critical : FindingSeverity.Attention,
             Loc.T($"finding.{key}.title"), Loc.T($"finding.{key}.why"), Loc.T($"finding.{key}.do"),
-            Evidence(("evidence.count30", Format.Count(items.Count)), ("evidence.last", Format.DateTime(items.Max(i => i.Time)))), FindingTarget.Events));
+            Evidence(("evidence.count30", Format.Count(items.Count)), ("evidence.last", Format.DateTime(items.Max(i => i.Time)))), target));
+    }
+
+    private static void Damage(DiagnosticInput input, List<Finding> findings)
+    {
+        foreach (var (volume, record) in input.Repairs.Where(r => r.Value.HasDamage))
+        {
+            var key = volume.Length > 0 ? "volume" : "windows";
+            var files = record.Results.SelectMany(r => r.Files).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            findings.Add(new Finding("damage." + (volume.Length > 0 ? volume : key), volume.Length > 0 ? FindingSeverity.Critical : FindingSeverity.Attention,
+                Loc.T($"finding.damage.{key}.title", volume), Loc.T($"finding.damage.{key}.why"), Loc.T($"finding.damage.{key}.do"),
+                Evidence(("evidence.checked", Format.DateTime(record.Time)), ("evidence.files", string.Join(", ", files.Take(4).Select(Path.GetFileName)))), FindingTarget.Repair));
+        }
     }
 
     private static void StartupLoad(DiagnosticInput input, List<Finding> findings)

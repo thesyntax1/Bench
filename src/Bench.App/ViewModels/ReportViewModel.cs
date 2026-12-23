@@ -2,7 +2,6 @@ using System.IO;
 using Bench.App.Infrastructure;
 using Bench.App.Services;
 using Bench.Core.Localization;
-using Bench.Core.Reports;
 using Microsoft.Win32;
 
 namespace Bench.App.ViewModels;
@@ -33,32 +32,10 @@ public sealed class ReportViewModel : PageViewModel
         };
         if (dialog.ShowDialog() != true) return;
         if (Services.Diagnostics.Facts is null) await Services.Diagnostics.RefreshAsync();
-        var text = await Task.Run(() => Build(format));
+        var text = await Task.Run(() => ReportService.Build(Services, format == "json", HideIdentity));
         await File.WriteAllTextAsync(dialog.FileName, text);
         LastFile = dialog.FileName;
         Shell.Notify(Loc.T("notice.report", Path.GetFileName(dialog.FileName)));
         if (format == "html") AppServices.Open(dialog.FileName);
-    }
-
-    /// <summary>Same content for both formats, from the same measurements the screens show.</summary>
-    public string Build(string format)
-    {
-        var facts = Services.Diagnostics.Facts ?? throw new InvalidOperationException("No measurements yet.");
-        var data = new ReportData
-        {
-            Created = DateTimeOffset.Now,
-            AppVersion = AppServices.Version,
-            System = facts.System,
-            Sample = Services.Monitor.Samples().LastOrDefault(),
-            Volumes = facts.Volumes,
-            Hardware = facts.Hardware,
-            Findings = Services.Diagnostics.Evaluate(),
-            TopProcesses = Services.Monitor.Groups().OrderByDescending(g => g.MemoryBytes).Take(15).ToList(),
-            Startup = Services.Diagnostics.StartupItems(),
-            Incidents = facts.Incidents,
-            Changes = facts.Changes,
-            Actions = Services.Journal.Read(50),
-        };
-        return format == "html" ? ReportBuilder.ToHtml(data, HideIdentity) : ReportBuilder.ToJson(data, HideIdentity);
     }
 }

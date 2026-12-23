@@ -39,6 +39,7 @@ public sealed class MainViewModel : ObservableObject, IShell
             new("processes", Loc.T("nav.processes"), "Icon.Processes", new ProcessesViewModel(services, this)),
             new("events", Loc.T("nav.events"), "Icon.Events", new EventsViewModel(services, this)),
             new("network", Loc.T("nav.network"), "Icon.Network", new NetworkViewModel(services, this)),
+            new("repair", Loc.T("nav.repair"), "Icon.Repair", new RepairViewModel(services, this)),
             new("actions", Loc.T("nav.actions"), "Icon.Actions", new ActionsViewModel(services, this)),
             new("report", Loc.T("nav.report"), "Icon.Report", new ReportViewModel(services, this)),
             new("settings", Loc.T("nav.settings"), "Icon.Settings", new SettingsViewModel(services, this)),

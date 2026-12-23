@@ -4,8 +4,11 @@
 .DESCRIPTION
   Meant for the build machine: it needs administrator rights and an interactive desktop, and it removes an
   installed Bench. Screenshots are written to artifacts\screens.
+.PARAMETER Repair
+  Also damages a Windows file on purpose and lets Bench find and repair it. Takes about 20 minutes. Never use
+  this on a PC that matters.
 #>
-param([int]$MeasureSeconds = 60)
+param([int]$MeasureSeconds = 60, [switch]$Repair)
 
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
@@ -42,6 +45,51 @@ function Save-Screen([string]$Name) {
     $image.Dispose()
 }
 
+function Find-ById([string]$Id) {
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, $Id)
+    $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
+}
+
+function Invoke-Button($Button) {
+    if (-not $Button) { throw 'A button is missing' }
+    $Button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+
+function Get-Texts([int]$Count = 40) {
+    (Find-All $window ([Windows.Automation.ControlType]::Text) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Skip 11 -First $Count) -join ' | '
+}
+
+# The elevated helper is a second Bench process and ends together with its job.
+function Wait-Job([string]$Title, [int]$Minutes) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    Start-Sleep -Seconds 5
+    Save-Screen "repair-$Title-running"
+    $seen = Get-Texts 6
+    while (@(Get-Process Bench).Count -gt 1) {
+        if ($clock.Elapsed.TotalMinutes -gt $Minutes) { throw "$Title did not finish. $(Get-Texts)" }
+        Start-Sleep -Seconds 2
+    }
+
+    Start-Sleep -Seconds 10
+    Save-Screen "repair-$Title-done"
+    $texts = Get-Texts
+    Write-Result "Repair: $Title" "$([math]::Round($clock.Elapsed.TotalSeconds)) s`n$seen`n$texts"
+    $texts
+}
+
+if ($Repair) {
+    $victim = "$env:windir\System32\find.exe"
+    $original = (Get-FileHash $victim).Hash
+    takeown /f $victim /a | Out-Null
+    icacls $victim /grant '*S-1-5-32-544:F' | Out-Null
+    [IO.File]::WriteAllBytes($victim, [byte[]](1..64))
+    if ((Get-FileHash $victim).Hash -eq $original) { throw 'The test file could not be damaged' }
+
+    "create vdisk file=$env:TEMP\bench.vhd maximum=200 type=fixed", 'attach vdisk', 'create partition primary',
+        'format fs=ntfs quick label=TEST', 'assign letter=X' | Set-Content "$env:TEMP\disk.txt"
+    diskpart /s "$env:TEMP\disk.txt" | Out-Null
+}
+
 Invoke-Setup '/install'
 if (-not (Test-Path "$folder\Bench.exe")) { throw 'Bench.exe was not installed' }
 
@@ -58,7 +106,7 @@ Start-Sleep -Seconds 15
 $window = [Windows.Automation.AutomationElement]::FromHandle($bench.MainWindowHandle)
 $list = (Find-All $window ([Windows.Automation.ControlType]::List))[0]
 $pages = Find-All $list ([Windows.Automation.ControlType]::ListItem)
-if ($pages.Count -ne 10) { throw "Expected 10 pages, found $($pages.Count)" }
+if ($pages.Count -ne 11) { throw "Expected 11 pages, found $($pages.Count)" }
 $texts = for ($i = 0; $i -lt $pages.Count; $i++) {
     $pages[$i].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Start-Sleep -Seconds 4
@@ -76,6 +124,25 @@ $texts = for ($i = 0; $i -lt $pages.Count; $i++) {
 }
 Write-Result 'Pages' ($texts -join "`n")
 
+if ($Repair) {
+    $pages[7].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Seconds 1
+    Invoke-Button (Find-ById 'CheckWindows')
+    if ((Wait-Job 'check' 20) -notmatch 'find\.exe') { throw 'The damaged file was not found' }
+
+    Invoke-Button (Find-ById 'RepairWindows')
+    Start-Sleep -Seconds 1
+    Save-Screen 'repair-confirm'
+    Invoke-Button (Find-ById 'Confirm')
+    Wait-Job 'repair' 30 | Out-Null
+    if ((Get-FileHash $victim).Hash -ne $original) { throw 'The damaged file was not restored' }
+
+    Invoke-Button (Find-ById 'Check X:')
+    Start-Sleep -Seconds 1
+    Invoke-Button (Find-ById 'Confirm')
+    if ((Wait-Job 'disk' 5) -notmatch 'No file system errors') { throw 'The disk check gave no result' }
+}
+
 $pages[0].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
 Write-Result 'Cost with the window open' (& "$PSScriptRoot\measure.ps1" -Seconds $MeasureSeconds | Format-List | Out-String)
 
@@ -84,6 +151,19 @@ if ($bench.HasExited) { throw 'Bench closed on its own' }
 $bench.CloseMainWindow() | Out-Null
 if (-not $bench.WaitForExit(15000)) { throw 'Bench did not close with its window' }
 if ($bench.ExitCode -ne 0) { throw "Bench ended with exit code $($bench.ExitCode)" }
+
+# The command line writes the same report without a window.
+foreach ($type in 'html', 'json') {
+    $report = Join-Path $env:TEMP "bench-report.$type"
+    $exit = (Start-Process "$folder\Bench.exe" '--report', "`"$report`"" -Wait -PassThru).ExitCode
+    if ($exit -ne 0 -or (Get-Item $report).Length -lt 2000) { throw "The $type report failed with exit code $exit" }
+    if ((Get-Content $report -Raw).Contains($env:COMPUTERNAME)) { throw "The $type report contains the name of the PC" }
+}
+
+$exit = (Start-Process "$folder\Bench.exe" '--report', 'report.exe' -Wait -PassThru).ExitCode
+if ($exit -ne 2) { throw "A wrong file type ended with exit code $exit" }
+Write-Result 'Command line' "HTML and JSON report written, $([math]::Round((Get-Item $report).Length / 1KB)) KB JSON"
+
 if (Test-Path $log) { throw "Bench logged errors: $(Get-Content $log -Raw)" }
 
 Invoke-Setup '/uninstall'

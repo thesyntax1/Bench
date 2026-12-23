@@ -19,6 +19,8 @@ Kod: `src/Bench.Core/Diagnostics/DiagnosticEngine.cs`. Bir eşik değişirse bu 
 | | Son 30 günde birden çok | Kritik |
 | Beklenmedik kapanma | Son 30 günde 2 veya daha çok | Dikkat |
 | Donanım veya disk hatası | Son 30 günde kayıt var | Dikkat; kayıt kritikse Kritik |
+| Bozuk sistem dosyaları | Son denetim veya onarımdan sonra bozuk dosya kaldı | Dikkat |
+| Sürücüde düzeltilmemiş hata | Son disk denetiminde bulunan hatalar kullanımdayken düzeltilemedi | Kritik |
 | Başlangıç yükü | Yüksek etkili 1 veya 2 program | Bilgi |
 | | Yüksek etkili 3 veya daha çok program | Dikkat |
 | Açılış yavaşladı | Son 3 açılışın ortancası, önceki en çok 10 açılışın ortancasından en az %30 ve 5 saniye uzun. En az 6 kayıt gerekir | Dikkat |
@@ -41,6 +43,20 @@ Bir değişiklik, tekrarlayan çökme veya mavi ekran bulgusunda ancak şu koşu
 Kaldırılan öğeler sebep olarak gösterilmez. En çok 3 değişiklik listelenir. Eşleşme kesin kanıt değildir ve ekranda da böyle yazılır.
 
 "Açılış yavaşladı" bulgusu, son hızlı açılıştan sonra eklenen başlangıç programlarını da gösterir.
+
+## Onarım sayfası
+
+| Denetim | Kullanılan Windows aracı | Sonuç nereden okunur |
+| --- | --- | --- |
+| Onarım deposu | DISM API | Dönüş değeri |
+| Sistem dosyaları | `sfc` | `CBS.log` içindeki `[SR]` satırları. `sfc`, onaramadığı dosya olduğunda bile 0 koduyla biter ve ekran metni Windows'un diline göre değişir |
+| Disk | `chkdsk /scan` | Çıkış kodu ve Windows'un birim için tuttuğu sağlık durumu |
+
+Günlükte denetimin tamamlandığını gösteren satır yoksa sonuç "sağlam" değil, "denetlenemedi" olur. Disk denetimi yalnızca NTFS sürücülerde sunulur. `chkdsk /scan` kodlarından 5'in "hatalar bulundu ve düzeltildi" anlamı Microsoft belgelerinde yoktur; Windows Server 2025 üzerinde bilerek bozulan bir diskte ölçülmüştür.
+
+## Arka plan bildirimi
+
+Pencere kapalıyken ve arka planda çalışma açıkken bulgular saatte bir yenilenir. "Dikkat" ve "Kritik" bulgular bir kez bildirilir. Aynı bulgu ancak önemi artarsa veya en az 7 gün görülmeyip geri gelirse yeniden bildirilir.
 
 ## Başlangıç etkisi
 

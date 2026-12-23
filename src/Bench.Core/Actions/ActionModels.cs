@@ -3,7 +3,7 @@ using Bench.Core.Localization;
 
 namespace Bench.Core.Actions;
 
-public enum ActionKind { StartupDisabled, StartupEnabled, Cleanup, RecycleBinEmptied, DnsFlushed, ProcessEnded }
+public enum ActionKind { StartupDisabled, StartupEnabled, Cleanup, RecycleBinEmptied, DnsFlushed, ProcessEnded, WindowsRepaired, DiskChecked }
 
 public enum ActionState { Pending, Completed, Undone, Expired, Failed }
 

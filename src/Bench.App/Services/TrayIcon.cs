@@ -8,9 +8,11 @@ namespace Bench.App.Services;
 public sealed class TrayIcon : IDisposable
 {
     private const int CallbackMessage = 0x8001;
-    private const int LeftButtonUp = 0x0202, RightButtonUp = 0x0205;
-    private const uint Add = 0, Delete = 2;
-    private const uint HasMessage = 1, HasIcon = 2, HasTip = 4;
+    private const int LeftButtonUp = 0x0202, RightButtonUp = 0x0205, NotificationClicked = 0x0405;
+    private const uint Add = 0, Modify = 1, Delete = 2;
+    private const uint HasMessage = 1, HasIcon = 2, HasTip = 4, HasInfo = 0x10;
+    private const int InformationIcon = 1, WarningIcon = 2, RespectQuietTime = 0x80;
+    private const int MaxTitle = 63, MaxText = 255;
     private const int ApplicationIconId = 32512;
 
     private readonly HwndSource _window;
@@ -49,6 +51,19 @@ public sealed class TrayIcon : IDisposable
         _window.Dispose();
     }
 
+    /// <summary>Windows shows this as a normal notification. A click opens the window.</summary>
+    public void Notify(string title, string text, bool warning)
+    {
+        var data = _data;
+        data.Flags = HasInfo;
+        data.InfoTitle = Limit(title, MaxTitle);
+        data.Info = Limit(text, MaxText);
+        data.InfoFlags = (warning ? WarningIcon : InformationIcon) | RespectQuietTime;
+        Shell_NotifyIcon(Modify, ref data);
+
+        static string Limit(string value, int length) => value.Length <= length ? value : value[..(length - 1)] + "…";
+    }
+
     private nint OnMessage(nint window, int message, nint wParam, nint lParam, ref bool handled)
     {
         // Explorer restarted: the icon is gone and has to be added again.
@@ -57,7 +72,7 @@ public sealed class TrayIcon : IDisposable
         handled = true;
         switch ((int)lParam)
         {
-            case LeftButtonUp: _open(); break;
+            case LeftButtonUp or NotificationClicked: _open(); break;
             case RightButtonUp: ShowMenu(); break;
         }
 

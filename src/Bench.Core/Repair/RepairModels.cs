@@ -12,6 +12,7 @@ public enum StageOutcome { Healthy, Damaged, Repaired, Unrepairable, Failed }
 
 /// <param name="Files">Damaged files, where the tool names them.</param>
 /// <param name="Code">Windows error code when the stage failed.</param>
+[method: JsonConstructor]
 public sealed record StageResult(RepairStage Stage, StageOutcome Outcome, IReadOnlyList<string> Files, int Code = 0)
 {
     public StageResult(RepairStage stage, StageOutcome outcome, int code = 0) : this(stage, outcome, [], code)

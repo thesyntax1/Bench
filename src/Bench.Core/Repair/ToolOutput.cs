@@ -55,6 +55,20 @@ public static class ToolOutput
         return fixable.Count > 0 ? new(RepairStage.Files, StageOutcome.Damaged, [.. fixable]) : new(RepairStage.Files, StageOutcome.Healthy);
     }
 
+    /// <summary>
+    /// Microsoft documents the codes 0 to 3 only. Measured on Windows Server 2025, "chkdsk /scan" ends with 5
+    /// after it found damage and repaired all of it while the drive stayed in use.
+    /// </summary>
+    /// <param name="health">MSFT_Volume.HealthStatus afterwards; null when it could not be read.</param>
+    /// <param name="finished">Whether the scan got to its end. Only then does another code mean damage.</param>
+    public static StageResult ReadDiskCheck(int code, int? health, bool finished) => (code, health) switch
+    {
+        (_, > 0) => new(RepairStage.Disk, StageOutcome.Damaged, code),
+        (0 or 2, _) => new(RepairStage.Disk, StageOutcome.Healthy),
+        (1 or 5, _) => new(RepairStage.Disk, StageOutcome.Repaired),
+        _ => new(RepairStage.Disk, finished ? StageOutcome.Damaged : StageOutcome.Failed, code),
+    };
+
     // The log writes \??\C:\Windows\System32\\find.exe
     private static string Clean(string path) => path.Replace(@"\??\", "").Replace(@"\\", @"\");
 }

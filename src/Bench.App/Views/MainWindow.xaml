@@ -16,6 +16,7 @@
     <DataTemplate DataType="{x:Type vm:ProcessesViewModel}"><v:ProcessesView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:EventsViewModel}"><v:EventsView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:NetworkViewModel}"><v:NetworkView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:RepairViewModel}"><v:RepairView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:ActionsViewModel}"><v:ActionsView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:ReportViewModel}"><v:ReportView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView /></DataTemplate>
@@ -73,7 +74,7 @@
         <DockPanel>
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
             <Button x:Name="CancelButton" Content="{i:T common.cancel}" Command="{Binding Cancel}" />
-            <Button Content="{Binding Plan.ConfirmLabel}" Command="{Binding Confirm}" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" />
+            <Button Content="{Binding Plan.ConfirmLabel}" Command="{Binding Confirm}" AutomationProperties.AutomationId="Confirm" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" />
           </StackPanel>
           <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel>

@@ -56,7 +56,17 @@ public sealed class SettingsViewModel : PageViewModel
     public bool KeepRunning
     {
         get => Services.Settings.KeepRunning;
-        set => Services.Settings.KeepRunning = value;
+        set
+        {
+            Services.Settings.KeepRunning = value;
+            Raise();
+        }
+    }
+
+    public bool Notify
+    {
+        get => Services.Settings.Notify;
+        set => Services.Settings.Notify = value;
     }
 
     public bool StartWithWindows

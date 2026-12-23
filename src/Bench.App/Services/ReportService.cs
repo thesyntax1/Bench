@@ -1,0 +1,42 @@
+using System.IO;
+using Bench.Core.Reports;
+
+namespace Bench.App.Services;
+
+/// <summary>Builds a report from the same measurements the screens show, with or without a window.</summary>
+public static class ReportService
+{
+    /// <summary>Time for the readings that rules and tables compare with each other.</summary>
+    private static readonly TimeSpan Observation = TimeSpan.FromSeconds(10);
+
+    public static string Build(AppServices services, bool json, bool hideIdentity)
+    {
+        var facts = services.Diagnostics.Facts ?? throw new InvalidOperationException("No measurements yet.");
+        var data = new ReportData
+        {
+            Created = DateTimeOffset.Now,
+            AppVersion = AppServices.Version,
+            System = facts.System,
+            Sample = services.Monitor.Samples().LastOrDefault(),
+            Volumes = facts.Volumes,
+            Hardware = facts.Hardware,
+            Findings = services.Diagnostics.Evaluate(),
+            TopProcesses = services.Monitor.Groups().OrderByDescending(g => g.MemoryBytes).Take(15).ToList(),
+            Startup = services.Diagnostics.StartupItems(),
+            Incidents = facts.Incidents,
+            Changes = facts.Changes,
+            Actions = services.Journal.Read(50),
+        };
+        return json ? ReportBuilder.ToJson(data, hideIdentity) : ReportBuilder.ToHtml(data, hideIdentity);
+    }
+
+    /// <summary>Measures and saves a report without showing a window.</summary>
+    public static async Task SaveAsync(AppServices services, string path, bool hideIdentity)
+    {
+        services.Monitor.Start();
+        await services.Diagnostics.RefreshAsync().ConfigureAwait(false);
+        await Task.Delay(Observation).ConfigureAwait(false);
+        var json = Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase);
+        await File.WriteAllTextAsync(path, Build(services, json, hideIdentity)).ConfigureAwait(false);
+    }
+}

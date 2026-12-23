@@ -16,13 +16,14 @@ Program dosyaları, MSI, kurulum motoru ve kurulum programı imzalanır ve zaman
 
 ## 3. Elle denetim
 
-Her gönderimde GitHub, kurulum programını Windows Server üzerinde kurar, on sayfayı açar, ölçer ve kaldırır (`tools/smoke.ps1`). Sonuçlar çalıştırmanın özetinde, ekran görüntüleri `Screenshots` dosyasındadır. Aşağıdakiler temiz bir Windows 10 ve Windows 11 kurulumunda elle denenir:
+Her gönderimde GitHub, kurulum programını Windows Server üzerinde kurar, on bir sayfayı açar, ölçer ve kaldırır (`tools/smoke.ps1`). Sonuçlar çalıştırmanın özetinde, ekran görüntüleri `Screenshots` dosyasındadır. Sürüm etiketlerinde ve ileti metninde `[repair]` geçen gönderimlerde ayrıca bir Windows dosyası bilerek bozulur ve Bench ile onarılır. Aşağıdakiler temiz bir Windows 10 ve Windows 11 kurulumunda elle denenir:
 
 - [ ] Kurulum, başlatma, eski sürümün üzerine yükseltme ve kaldırma
 - [ ] Kurulum ekranı Türkçe Windows'ta Türkçe, diğerlerinde İngilizce açılıyor
 - [ ] Türkçe ve İngilizce; açık, koyu ve yüksek karşıtlık tema; %100, %150 ve %200 ölçek
 - [ ] Bir başlangıç programını kapat, Görev Yöneticisi'nde doğrula, geri al. Aynısını tüm kullanıcılara ait bir kayıtla yap
 - [ ] Temizlik yap ve geri al; dosyaların yerine döndüğünü doğrula
+- [ ] Onarım: denetimi durdur, yönetici iznini reddet, denetim sürerken pencereyi kapat; sonuç bildirim olarak gelmeli
 - [ ] Hata geçmişi > Değişiklikler: ilk açılışta son 30 günün kurulumları görünüyor; bir program kurup "Yeniden kontrol et" deyince o da ekleniyor. Bir sürücü güncelle ve aynısını doğrula. USB aygıtı çıkarıp takmak kayıt oluşturmamalı
 - [ ] Disk sağlığı, sıcaklık ve pil bilgisi olan ve olmayan bilgisayar
 - [ ] İnternet varken, yokken ve DNS bozukken ağ testi
