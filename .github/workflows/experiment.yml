@@ -6,7 +6,7 @@ on:
 jobs:
   repair:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
     steps:
       - shell: pwsh
         run: |
@@ -31,8 +31,8 @@ jobs:
           @("select vdisk file=$vhd","detach vdisk") | Set-Content d.txt; diskpart /s d.txt | Out-Null
           $b = [IO.File]::ReadAllBytes($vhd); $latin = [Text.Encoding]::Latin1.GetString($b); $hits = 0
           foreach ($n in 20..60) {
-            $at = $latin.IndexOf([Text.Encoding]::Latin1.GetString([Text.Encoding]::Unicode.GetBytes("corruptme$n.txt")))
-            while ($at -ge 0) { $r = $latin.LastIndexOf('FILE', $at); if ($r -ge 0 -and $at - $r -lt 1024) { for ($k = 0x38; $k -lt 0x1f0; $k++) { $b[$r + $k] = 0x5a }; $hits++; break }; $at = $latin.IndexOf([Text.Encoding]::Latin1.GetString([Text.Encoding]::Unicode.GetBytes("corruptme$n.txt")), $at + 2) }
+            $at = $latin.IndexOf([Text.Encoding]::Latin1.GetString([Text.Encoding]::Unicode.GetBytes("corruptme$n.txt")), [StringComparison]::Ordinal)
+            while ($at -ge 0) { $r = $latin.LastIndexOf('FILE', $at, [StringComparison]::Ordinal); if ($r -ge 0 -and $at - $r -lt 1024) { for ($k = 0x38; $k -lt 0x1f0; $k++) { $b[$r + $k] = 0x5a }; $hits++; break }; $at = $latin.IndexOf([Text.Encoding]::Latin1.GetString([Text.Encoding]::Unicode.GetBytes("corruptme$n.txt")), $at + 2, [StringComparison]::Ordinal) }
           }
           [IO.File]::WriteAllBytes($vhd, $b)
           @("select vdisk file=$vhd","attach vdisk") | Set-Content d.txt; diskpart /s d.txt | Out-Null; Start-Sleep 3
