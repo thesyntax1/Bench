@@ -79,16 +79,28 @@ $log = Join-Path $env:LOCALAPPDATA 'Bench\bench.log'
 $setup = (Get-ChildItem artifacts\BenchSetup-*.exe | Select-Object -First 1).FullName
 New-Item $screens -ItemType Directory -Force | Out-Null
 
-# The log of a run cannot be read everywhere; an annotation can.
+# The log of a run cannot be read everywhere; annotations can, but only the first ten of a step are kept.
+$results = [Collections.Generic.List[string]]::new()
+
+function ConvertTo-Annotation([string]$Text) { $Text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A') }
+
+function Write-Results {
+    $size = [math]::Max(1, [math]::Ceiling($results.Count / 9))
+    for ($i = 0; $i -lt $results.Count; $i += $size) {
+        $part = $results.GetRange($i, [math]::Min($size, $results.Count - $i)) -join "`n`n"
+        Write-Host "::notice title=Results $($i + 1)::$(ConvertTo-Annotation $part)"
+    }
+}
+
 trap {
-    $text = "$_`n$($_.InvocationInfo.PositionMessage)"
-    Write-Host "::error title=Trial failed::$($text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
+    Write-Host "::error title=Trial failed::$(ConvertTo-Annotation "$_`n$($_.InvocationInfo.PositionMessage)")"
+    Write-Results
     exit 1
 }
 
-# Notices appear on the summary page of the run.
 function Write-Result([string]$Title, [string]$Text) {
-    Write-Host "::notice title=$Title::$($Text.Trim().Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
+    Write-Host "== $Title`n$Text"
+    $results.Add("[$Title] $($Text.Trim())")
 }
 
 function Invoke-Setup([string]$Switch) {
@@ -388,3 +400,6 @@ if (Test-Path $log) { throw "Bench logged errors: $(Get-Content $log -Raw)" }
 Invoke-Setup '/uninstall'
 if (Test-Path $folder) { throw 'Files were left behind after uninstalling' }
 Write-Result 'Setup' 'Installed and uninstalled cleanly'
+Write-Results
+# Otherwise the exit code of the last tool would count.
+exit 0
