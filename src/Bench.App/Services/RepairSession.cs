@@ -14,6 +14,8 @@ public sealed class RepairSession(IRepairService service, RepairHistory history,
     private CancellationTokenSource? _stop;
 
     public bool IsRunning { get; private set => Set(ref field, value); }
+    /// <summary>False for the Windows Update reset, which is over within a minute.</summary>
+    public bool TakesLong { get; private set => Set(ref field, value); }
 
     /// <summary>A repair is never interrupted half way.</summary>
     public bool CanStop { get; private set => Set(ref field, value); }
@@ -40,7 +42,7 @@ public sealed class RepairSession(IRepairService service, RepairHistory history,
     {
         if (IsRunning) throw new InvalidOperationException("Another check is running.");
         using var stop = _stop = new CancellationTokenSource();
-        (IsRunning, CanStop, Volume, Percent, Activity) = (true, false, volume, 0, Loc.T("repair.starting"));
+        (IsRunning, TakesLong, CanStop, Volume, Percent, Activity) = (true, job != RepairJob.ResetUpdates, false, volume, 0, Loc.T("repair.starting"));
         // A check of Windows only reads; the others may change something and are therefore recorded.
         var action = job switch
         {

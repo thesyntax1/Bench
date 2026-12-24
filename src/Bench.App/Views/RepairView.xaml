@@ -14,7 +14,7 @@
             <TextBlock Text="{Binding Session.Activity}" Style="{StaticResource Body}" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
           </DockPanel>
           <ProgressBar Value="{Binding Session.Percent, Mode=OneWay}" Margin="0,12,0,10" AutomationProperties.Name="{Binding Session.Activity}" />
-          <TextBlock Text="{i:T repair.wait}" Style="{StaticResource MutedText}" />
+          <TextBlock Text="{i:T repair.wait}" Style="{StaticResource MutedText}" Visibility="{Binding Session.TakesLong, Converter={StaticResource VisibleWhen}}" />
         </StackPanel>
       </Border>
 
