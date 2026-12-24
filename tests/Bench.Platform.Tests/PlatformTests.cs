@@ -194,8 +194,8 @@ public class PlatformTests
         try
         {
             var reports = 0;
-            var result = new StressProbe().Run(new StressPlan(TimeSpan.FromSeconds(6), Enum.GetValues<StressPart>(), folder), _ => reports++, CancellationToken.None);
-            Assert.InRange(reports, 3, 7);
+            var result = new StressProbe().Run(new StressPlan(TimeSpan.FromSeconds(30), Enum.GetValues<StressPart>(), folder), _ => reports++, CancellationToken.None);
+            Assert.InRange(reports, 10, 31);
             Assert.Null(result.SustainedPercent);
             Assert.All(result.Parts, p => Assert.Equal((0L, 0), (p.Errors, p.Code)));
             Assert.DoesNotContain(result.Parts, p => p.Skip == StressSkip.Failed);

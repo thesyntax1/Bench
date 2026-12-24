@@ -16,6 +16,9 @@ internal sealed unsafe class GraphicsLoad : StressLoad
     private const int GroupSize = 256;
     private const int MaxGroups = 65535;
     private const uint SoftwareAdapter = 2;
+
+    /// <summary>"Microsoft Basic Render Driver". Without a real card it is listed as if it were one.</summary>
+    private const uint Microsoft = 0x1414, BasicRender = 0x8C;
     private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(12);
     private static readonly TimeSpan Long = TimeSpan.FromMilliseconds(35);
 
@@ -55,6 +58,7 @@ internal sealed unsafe class GraphicsLoad : StressLoad
         _size = Math.Clamp(memory / 4, 64L << 20, 512L << 20) >> 20 << 20;
     }
 
+    public override ThreadPriority Priority => ThreadPriority.Normal;
     protected override string Name { get; }
     protected override long Bytes => _size;
 
@@ -70,7 +74,7 @@ internal sealed unsafe class GraphicsLoad : StressLoad
             {
                 AdapterInfo info = default;
                 ((delegate* unmanaged[Stdcall]<nint, AdapterInfo*, int>)Method(adapter, 10))(adapter, &info);
-                if ((info.Flags & SoftwareAdapter) == 0 && known.Add(info.Id)) loads.Add(new GraphicsLoad(adapter, new string(info.Name), (long)info.OwnMemory));
+                if ((info.Flags & SoftwareAdapter) == 0 && (info.Vendor, info.Device) != (Microsoft, BasicRender) && known.Add(info.Id)) loads.Add(new GraphicsLoad(adapter, new string(info.Name), (long)info.OwnMemory));
                 else Release(adapter);
             }
 

@@ -8,7 +8,7 @@ namespace Bench.Platform;
 
 /// <summary>
 /// Keeps processor, memory, disk and graphics cards busy at the same time and compares every result with the
-/// expected one. All threads run below normal priority, so the PC stays usable and the test can be stopped.
+/// expected one. The threads that calculate run below normal priority, so the PC stays usable and the test can be stopped.
 /// </summary>
 public sealed class StressProbe : IStressProbe
 {
@@ -81,7 +81,7 @@ public sealed class StressProbe : IStressProbe
                 // One part that cannot be tested must not end the test of the others.
                 load.Fail(ex);
             }
-        }) { IsBackground = true, Priority = ThreadPriority.BelowNormal };
+        }) { IsBackground = true, Priority = load.Priority };
         thread.Start();
         return thread;
     }
@@ -94,6 +94,9 @@ internal abstract class StressLoad(StressPart part) : IDisposable
     private int _code, _skip;
 
     public virtual int Threads => 1;
+
+    /// <summary>Disk and graphics card mostly wait; next to busy processors they would otherwise hardly get any work.</summary>
+    public virtual ThreadPriority Priority => ThreadPriority.BelowNormal;
     protected virtual string Name => "";
     protected abstract long Bytes { get; }
 
@@ -307,6 +310,7 @@ internal sealed unsafe class DiskLoad(string folder) : StressLoad(StressPart.Dis
     private static readonly TimeSpan Rewrite = TimeSpan.FromMinutes(10);
     private long _bytes;
 
+    public override ThreadPriority Priority => ThreadPriority.Normal;
     protected override long Bytes => Interlocked.Read(ref _bytes);
 
     public override void Work(int index, CancellationToken stop)
