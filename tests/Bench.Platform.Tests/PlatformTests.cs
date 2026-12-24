@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Bench.Core.Changes;
 using Bench.Core.Startup;
@@ -240,8 +241,11 @@ public class PlatformTests
         var file = Path.Combine(Path.GetTempPath(), $"bench-{Guid.NewGuid():N}.pdf");
         try
         {
-            Assert.True(await PdfPrinter.PrintAsync("<!doctype html><meta charset=utf-8><h1>Ölçüm raporu</h1>", file));
+            Assert.True(await PdfPrinter.PrintAsync("<!doctype html><html><head><meta charset=\"utf-8\"></head><body><h1>Ölçüm raporu</h1></body></html>", file));
             Assert.InRange(new FileInfo(file).Length, 1000, 10_000_000);
+            Assert.Equal("A4", PdfPrinter.Paper(new RegionInfo("TR")));
+            var width = PdfPrinter.Paper(RegionInfo.CurrentRegion) == "A4" ? "59" : "612";
+            Assert.Contains($"/MediaBox [0 0 {width}", System.Text.Encoding.Latin1.GetString(await File.ReadAllBytesAsync(file)));
         }
         finally
         {

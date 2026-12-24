@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Win32;
 
 namespace Bench.Platform;
@@ -7,6 +8,10 @@ namespace Bench.Platform;
 public static class PdfPrinter
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
+
+    /// <summary>Edge always takes Letter if nothing is said. Only these countries use it, all others A4.</summary>
+    public static string Paper(RegionInfo region) =>
+        region.TwoLetterISORegionName is "US" or "CA" or "MX" or "PH" or "CL" or "CO" or "VE" or "CR" or "GT" or "PA" ? "letter" : "A4";
 
     public static bool IsAvailable => Browser() is not null;
 
@@ -20,7 +25,7 @@ public static class PdfPrinter
         {
             var page = Path.Combine(folder, "report.html");
             var result = Path.Combine(folder, "report.pdf");
-            await File.WriteAllTextAsync(page, html).ConfigureAwait(false);
+            await File.WriteAllTextAsync(page, html.Replace("</head>", $"<style>@page{{size:{Paper(RegionInfo.CurrentRegion)};margin:12mm}}</style></head>")).ConfigureAwait(false);
             var start = new ProcessStartInfo(browser) { UseShellExecute = false, CreateNoWindow = true };
             foreach (var argument in new[]
             {
