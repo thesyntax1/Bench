@@ -18,7 +18,12 @@ public static class RepairHelper
     internal const string PipePrefix = "Bench.Repair.";
     private static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(1);
 
-    internal static IReadOnlyList<RepairStage> Stages(RepairJob job) => job == RepairJob.CheckDisk ? [RepairStage.Disk] : [RepairStage.Image, RepairStage.Files];
+    internal static IReadOnlyList<RepairStage> Stages(RepairJob job) => job switch
+    {
+        RepairJob.CheckDisk => [RepairStage.Disk],
+        RepairJob.ResetUpdates => [RepairStage.Updates],
+        _ => [RepairStage.Image, RepairStage.Files],
+    };
 
     public static int Run(string[] args)
     {
@@ -43,7 +48,7 @@ public static class RepairHelper
         var link = new Link(pipe, () =>
         {
             // Nobody listens any more. A check is pointless then; a repair is safer finished.
-            if (job != RepairJob.RepairWindows) stop.Cancel();
+            if (job is not (RepairJob.RepairWindows or RepairJob.ResetUpdates)) stop.Cancel();
         });
         try
         {
@@ -70,6 +75,7 @@ public static class RepairHelper
                 {
                     RepairStage.Image => ComponentStore.Run(job == RepairJob.RepairWindows, Report, stop),
                     RepairStage.Files => CheckFiles(job == RepairJob.RepairWindows, Report, stop),
+                    RepairStage.Updates => WindowsUpdateReset.Run(Report),
                     _ => CheckDisk(volume, Report, stop),
                 };
             }

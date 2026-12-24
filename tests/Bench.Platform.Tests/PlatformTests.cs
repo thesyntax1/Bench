@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Bench.Core.Changes;
 using Bench.Core.Startup;
+using Bench.Core.Updates;
 using Bench.Platform;
 using Microsoft.Win32;
 
@@ -197,6 +198,37 @@ public class PlatformTests
         Assert.NotNull(state.RemoteDesktop);
         if (state.Accounts is { } accounts) Assert.All(accounts, a => Assert.NotEqual("", a.Name));
     }
+
+    [Fact]
+    public void Windows_Update_is_read_without_starting_anything()
+    {
+        var state = new WindowsUpdateProbe().Read();
+        Assert.True(state.FreeBytes > 0);
+        Assert.All(state.DisabledServices, s => Assert.DoesNotContain(' ', s));
+        Assert.True(state.LastSearch is null || state.LastSearch <= DateTimeOffset.Now.AddMinutes(5));
+        Assert.All(state.History ?? [], u => Assert.InRange(u.Time, DateTimeOffset.Now.AddYears(-20), DateTimeOffset.Now.AddMinutes(5)));
+    }
+
+    [Fact]
+    public void Drivers_are_listed_with_packages_of_their_own() => Assert.All(new DriverStore().Read(), d =>
+    {
+        Assert.NotEmpty(d.Devices);
+        Assert.DoesNotContain(d.Others, o => o.Inf == d.Current.Inf);
+    });
+
+    [Theory]
+    [InlineData("--driver", "oem1.inf")]
+    [InlineData("--driver", @"C:\Temp\evil.inf", @"PCI\1")]
+    [InlineData("--driver", "machine.inf", @"PCI\1")]
+    [InlineData("--driver", "oem1.inf\n", @"PCI\1")]
+    public void Driver_helper_refuses_anything_but_stored_packages(params string[] arguments) => Assert.Equal(87, DriverHelper.Run(arguments));
+
+    [Theory]
+    [InlineData("--all")]
+    [InlineData("a b")]
+    [InlineData("")]
+    public async Task Program_id_can_never_become_an_option(string id) =>
+        await Assert.ThrowsAsync<ArgumentException>(() => new ProgramUpdater().InstallAsync(new ProgramUpdate(id, "", "1", "2"), CancellationToken.None));
 
     [Fact]
     public void Foreign_files_among_the_dumps_are_skipped()

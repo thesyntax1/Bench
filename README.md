@@ -19,6 +19,7 @@ Arayüz Türkçe ve İngilizcedir.
 | Güvenlik | Virüsten koruma, güvenlik duvarı, güncellemeler, Windows desteği, hesaplar, uzak masaüstü, disk şifreleme ve benzeri ayarları denetler |
 | Ağ testi | Bağdaştırıcı, modem, DNS, internet ve gecikme; ilk kopan halkayı söyler |
 | Onarım | Bozuk Windows sistem dosyalarını ve disk hatalarını bulur, onayınla onarır |
+| Güncellemeler | Programları `winget` ile günceller, sorun çıkaran sürücüyü önceki sürümüne döndürür, Windows güncellemelerinin neden yüklenmediğini açıklar ve sıfırlar |
 | Önce ve sonra | Bir işten önceki ve sonraki durumu karşılaştırır, tek sayfalık rapor hazırlar |
 | Temizlik ve geri alma | Eski geçici dosyalar, işlem geçmişi ve geri alma |
 | Rapor | HTML veya JSON; bilgisayar ve kullanıcı adı istenirse gizlenir |

@@ -21,6 +21,7 @@ public static class Program
         // The elevated helper performs one registry change and never shows a window.
         if (args.Length > 0 && args[0] == StartupStore.HelperSwitch) return StartupStore.RunHelper(args);
         if (args.Length > 0 && args[0] == RepairHelper.Switch) return RepairHelper.Run(args);
+        if (args.Length > 0 && args[0] == DriverHelper.Switch) return DriverHelper.Run(args);
         if (args.Length > 0 && args[0] == DumpHelper.Switch) return DumpHelper.Run(args);
         if (args.Length > 0 && args[0] == ReportSwitch) return SaveReport(args);
         if (args.Length > 0 && args[0] == UninstallSwitch)

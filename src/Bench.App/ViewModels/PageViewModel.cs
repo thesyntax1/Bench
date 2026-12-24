@@ -46,8 +46,8 @@ public abstract class PageViewModel(AppServices services, IShell shell) : Observ
     protected AsyncCommand Command(Func<Task> action, Func<bool>? canExecute = null) =>
         new(_ => action(), Fail, canExecute is null ? null : _ => canExecute());
 
-    protected AsyncCommand Command<T>(Func<T, Task> action) where T : class =>
-        new(p => p is T value ? action(value) : Task.CompletedTask, Fail);
+    protected AsyncCommand Command<T>(Func<T, Task> action, Func<bool>? canExecute = null) where T : class =>
+        new(p => p is T value ? action(value) : Task.CompletedTask, Fail, canExecute is null ? null : _ => canExecute());
 
     protected void Fail(Exception exception)
     {

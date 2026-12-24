@@ -61,7 +61,8 @@ public partial class App : Application
         ThemeService.Apply(services.Settings.Theme);
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
         _showRegistration = ThreadPool.RegisterWaitForSingleObject(_show, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, Timeout.Infinite, false);
-        services.Repairs.Finished += OnRepairFinished;
+        services.Repairs.Finished += (message, good) => OnJobFinished("nav.repair", message, good);
+        services.Updates.Finished += (message, good) => OnJobFinished("nav.updates", message, good);
         services.Monitor.Start();
         _ = Task.Run(() => PurgeExpired(services));
         _ = WatchAsync(services);
@@ -132,9 +133,9 @@ public partial class App : Application
     {
         (_window?.DataContext as MainViewModel)?.Detach();
         _window = null;
-        // A check or repair that is under way still has to be recorded and reported.
-        var repairing = _services is { Repairs.IsRunning: true };
-        if (!repairing && _services is not { Settings.KeepRunning: true })
+        // A repair or update that is under way still has to be recorded and reported.
+        var busy = _services is { IsBusy: true };
+        if (!busy && _services is not { Settings.KeepRunning: true })
         {
             Shutdown();
             return;
@@ -143,19 +144,19 @@ public partial class App : Application
         // Whatever the window has just shown is no news.
         _services!.Alerts.Update(_services.Diagnostics.Evaluate(), DateTimeOffset.Now);
         GoToTray();
-        if (repairing) _tray!.Notify(Loc.T("nav.repair"), Loc.T("alert.repairing"), warning: false);
+        if (busy) _tray!.Notify(Loc.T(_services.Updates.IsRunning ? "nav.updates" : "nav.repair"), Loc.T("alert.repairing"), warning: false);
     }
 
-    private async void OnRepairFinished(string? message, bool good)
+    private async void OnJobFinished(string title, string? message, bool good)
     {
         if (message is not null && _window?.DataContext is MainViewModel model) model.Notify(message, good ? NoticeKind.Success : NoticeKind.Error);
         if (_tray is null) return;
-        if (message is not null) _tray.Notify(Loc.T("nav.repair"), message, warning: !good);
+        if (message is not null) _tray.Notify(Loc.T(title), message, warning: !good);
         if (_services!.Settings.KeepRunning) return;
 
         // The notification disappears together with the icon, so leave time to read and click it.
         await Task.Delay(TimeSpan.FromMinutes(1));
-        if (_window is null && !_services.Repairs.IsRunning) Shutdown();
+        if (_window is null && !_services.IsBusy) Shutdown();
     }
 
     /// <summary>The window is released rather than hidden, so background use costs only the sampler.</summary>

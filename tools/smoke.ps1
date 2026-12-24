@@ -72,7 +72,7 @@ public static class TestDump
 '@
 
 # The pages in the order of the navigation.
-$ids = [Collections.Generic.List[string]]('overview', 'health', 'performance', 'storage', 'startup', 'processes', 'events', 'freezes', 'security', 'network', 'repair', 'compare', 'actions', 'report', 'settings')
+$ids = [Collections.Generic.List[string]]('overview', 'health', 'performance', 'storage', 'startup', 'processes', 'events', 'freezes', 'security', 'network', 'repair', 'updates', 'compare', 'actions', 'report', 'settings')
 $screens = Join-Path (Get-Location) 'artifacts\screens'
 $folder = Join-Path $env:ProgramFiles 'Bench'
 $log = Join-Path $env:LOCALAPPDATA 'Bench\bench.log'
@@ -118,6 +118,11 @@ function Find-ById([string]$Id) {
 
 function Show-Page([string]$Id) {
     $pages[$ids.IndexOf($Id)].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Seconds 1
+}
+
+function Select-Part([string]$Id) {
+    (Find-ById $Id).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Start-Sleep -Seconds 1
 }
 
@@ -236,6 +241,84 @@ Write-Result 'Crash dumps' "Culprits: $culprit, $inbox`nBefore: $before`n$(Get-T
 Remove-Item "$env:windir\Minidump\bench-test-*.dmp"
 if ($culprit -and -not (Get-Texts 60).Contains($culprit)) { throw "$culprit was not named" }
 if ($inbox -and (Get-Texts 60).Contains($inbox)) { throw "$inbox was named although it belongs to Windows" }
+
+# Updates of Windows: a service that a tuning program has switched off is found, and a reset puts it back.
+$marker = "$env:windir\SoftwareDistribution\bench-test.txt"
+Set-Service BITS -StartupType Disabled
+New-Item (Split-Path $marker) -ItemType Directory -Force | Out-Null
+Set-Content $marker 'test'
+Show-Page 'overview'
+Invoke-Button (Find-ById 'Refresh')
+Show-Page 'updates'
+Select-Part 'PartWindows'
+Wait-For 'The disabled service' 60 { (Get-Texts 60) -match 'BITS' }
+Save-Screen 'updates-windows'
+$before = Get-Texts 60
+Invoke-Button (Find-ById 'ResetUpdates')
+Start-Sleep -Seconds 1
+Save-Screen 'updates-reset-confirm'
+Invoke-Button (Find-ById 'Confirm')
+$after = Wait-Job 'updates' 5
+Write-Result 'Windows Update' "Before: $before`nAfter: $after"
+if (Test-Path $marker) { throw 'The download folder was not cleared' }
+if ((Get-Service BITS).StartType -eq 'Disabled') { throw 'The service is still disabled' }
+if ($after -match 'BITS') { throw 'The disabled service is still reported after the reset' }
+if (Get-ChildItem $env:windir -Filter 'SoftwareDistribution.bench-*') { Write-Result 'Reset' 'Windows still holds a part of the old folder' }
+
+# Drivers: two versions of a driver without a file are installed for a device that does not exist.
+$driver = & "$PSScriptRoot\testdriver.ps1" -Install
+Select-Part 'PartDrivers'
+Invoke-Button (Find-ById 'ReadDrivers')
+Wait-For 'The older driver' 60 { Find-ById 'Driver 1.0.0.0' }
+Save-Screen 'updates-drivers'
+Write-Result 'Drivers' (Get-Texts 60)
+Invoke-Button (Find-ById 'Driver 1.0.0.0')
+Start-Sleep -Seconds 1
+Save-Screen 'updates-driver-confirm'
+Invoke-Button (Find-ById 'Confirm')
+Wait-For 'The older driver version' 90 { (& "$PSScriptRoot\testdriver.ps1" -Version) -eq '1.0.0.0' }
+Wait-For 'The newer driver as a choice' 60 { Find-ById 'Driver 2.0.0.0' }
+Save-Screen 'updates-driver-older'
+Show-Page 'actions'
+Wait-For 'The undo button' 30 { Find-ById 'Undo DriverChanged' }
+Invoke-Button (Find-ById 'Undo DriverChanged')
+Wait-For 'The return to the newer driver' 90 { (& "$PSScriptRoot\testdriver.ps1" -Version) -eq '2.0.0.0' }
+Start-Sleep -Seconds 8
+Save-Screen 'updates-driver-undone'
+Write-Result 'Driver change' "2.0.0.0 -> 1.0.0.0 -> 2.0.0.0`n$(Get-Texts 40)"
+& "$PSScriptRoot\testdriver.ps1" -Remove
+
+# Programs: an old version is installed and has to be found and updated.
+$winget = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
+Show-Page 'updates'
+Select-Part 'PartPrograms'
+if (Test-Path $winget) {
+    $program = $null
+    foreach ($candidate in @('AntibodySoftware.WizTree', '4.30'), @('voidtools.Everything', '1.4.1.1024'), @('Notepad++.Notepad++', '8.9.1')) {
+        $said = & $winget install --id $candidate[0] --exact --version $candidate[1] --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity | Out-String
+        if ($LASTEXITCODE -eq 0) { $program = $candidate; break }
+        Write-Result "winget install $($candidate[0])" "$LASTEXITCODE $($said.Substring([Math]::Max(0, $said.Length - 400)))"
+    }
+
+    $table = & $winget upgrade --source winget --accept-source-agreements --disable-interactivity | Out-String
+    Write-Result 'winget' ($table.Substring([Math]::Max(0, $table.Length - 3000)))
+    Invoke-Button (Find-ById 'FindUpdates')
+    Wait-For 'The search for updates' 180 { (Find-ById 'FindUpdates').Current.IsEnabled }
+    Save-Screen 'updates-programs'
+    Write-Result 'Programs' (Get-Texts 80)
+    if ($program) {
+        Invoke-Button (Find-ById "Update $($program[0])")
+        Start-Sleep -Seconds 1
+        Save-Screen 'updates-program-confirm'
+        Invoke-Button (Find-ById 'Confirm')
+        Start-Sleep -Seconds 3
+        Save-Screen 'updates-program-running'
+        Wait-For 'The update of the program' 300 { -not (Find-ById "Update $($program[0])") }
+        Save-Screen 'updates-program-done'
+        Write-Result 'Program updated' "$program`n$(Get-Texts 80)`n$(& $winget list --id $program[0] --exact --disable-interactivity | Out-String)"
+    }
+}
+else { Write-Result 'Programs' "No winget on this PC. $(Get-Texts 30)" }
 
 Show-Page 'performance'
 Invoke-Button (Find-ById 'RunTest')

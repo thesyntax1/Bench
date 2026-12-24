@@ -11,6 +11,9 @@ public sealed record RepairRecord(DateTimeOffset Time, IReadOnlyList<StageResult
 /// <summary>Remembers the latest result per target, so damage stays visible until it is gone.</summary>
 public sealed class RepairHistory(SettingsStore store)
 {
+    /// <summary>In place of a drive: the last reset of Windows Update.</summary>
+    public const string Updates = "updates";
+
     /// <param name="volume">"C:" for a drive, empty for Windows itself.</param>
     public RepairRecord? Read(string volume)
     {

@@ -9,6 +9,7 @@ using Bench.Core.Processes;
 using Bench.Core.Repair;
 using Bench.Core.Security;
 using Bench.Core.Startup;
+using Bench.Core.Updates;
 
 namespace Bench.Core.Diagnostics;
 
@@ -33,6 +34,7 @@ public sealed record DiagnosticInput
     /// <summary>What the crash dumps say, as far as the user has let Bench read them.</summary>
     public IReadOnlyList<CrashDump> Dumps { get; init; } = [];
     public IReadOnlyList<SecurityCheck> Security { get; init; } = [];
+    public IReadOnlyList<UpdateIssue> UpdateIssues { get; init; } = [];
     public IReadOnlyList<FreezeRecord> Freezes { get; init; } = [];
     public IReadOnlyList<PerformanceResult> Performances { get; init; } = [];
     public IReadOnlyList<(ProcessGroup Group, IReadOnlyList<ProcessInsight> Insights)> Processes { get; init; } = [];
@@ -57,6 +59,7 @@ public static class DiagnosticEngine
         Crashes(input, findings);
         Damage(input, findings);
         SecurityGaps(input, findings);
+        StuckUpdates(input, findings);
         RepeatedFreezes(input, findings);
         LostSpeed(input, findings);
         StartupLoad(input, findings);
@@ -259,6 +262,13 @@ public static class DiagnosticEngine
             && c.When.From >= boots[3].Time && c.When.To <= boots[0].Time).Select(c => c.Name).Take(4);
         findings.Add(new Finding("boot.trend", FindingSeverity.Attention, Loc.T("finding.boot.title"), Loc.T("finding.boot.why"), Loc.T("finding.boot.do"),
             Evidence(("evidence.boot.recent", Format.Milliseconds(recent)), ("evidence.boot.earlier", Format.Milliseconds(earlier)), ("evidence.boot.added", string.Join(", ", arrivals))), FindingTarget.Startup));
+    }
+
+    /// <summary>One finding for all of them, because one cause usually shows in several ways. Low space has its own rule.</summary>
+    private static void StuckUpdates(DiagnosticInput input, List<Finding> findings)
+    {
+        if (input.UpdateIssues.FirstOrDefault(i => i.IsProblem && i.Kind != UpdateIssueKind.Space) is not { } issue) return;
+        findings.Add(new Finding("updates", FindingSeverity.Attention, issue.Title, issue.Why, issue.Suggestion, Evidence(("evidence.update", issue.Detail)), FindingTarget.Updates));
     }
 
     private static void BusyProcesses(DiagnosticInput input, List<Finding> findings)

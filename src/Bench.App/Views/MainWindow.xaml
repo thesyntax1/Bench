@@ -23,6 +23,7 @@
     <DataTemplate DataType="{x:Type vm:PerformanceViewModel}"><v:PerformanceView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:CompareViewModel}"><v:CompareView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:SecurityViewModel}"><v:SecurityView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:UpdatesViewModel}"><v:UpdatesView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView /></DataTemplate>
   </Window.Resources>
   <Grid>

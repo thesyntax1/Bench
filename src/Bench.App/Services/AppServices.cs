@@ -16,6 +16,7 @@ using Bench.Core.Processes;
 using Bench.Core.Repair;
 using Bench.Core.Security;
 using Bench.Core.Startup;
+using Bench.Core.Updates;
 using Bench.Platform;
 
 namespace Bench.App.Services;
@@ -25,7 +26,8 @@ public sealed class AppServices : IDisposable
 {
     public AppServices(
         string dataFolder, ISystemProbe system, IProcessProbe processes, IStartupStore startup, IEventSource events,
-        IInventoryProbe inventory, INetworkProbe network, IActivityProbe activity, IPerformanceProbe performance, IDumpSource dumps, ISecurityProbe security, IRepairService repair, IRecycleBin recycleBin, IReadOnlyList<CleanupTarget> cleanupTargets)
+        IInventoryProbe inventory, INetworkProbe network, IActivityProbe activity, IPerformanceProbe performance, IDumpSource dumps, ISecurityProbe security, IRepairService repair,
+        IWindowsUpdateProbe windowsUpdate, IProgramUpdater programs, IDriverStore drivers, IRecycleBin recycleBin, IReadOnlyList<CleanupTarget> cleanupTargets)
     {
         DataFolder = dataFolder;
         var database = new BenchDatabase(Path.Combine(dataFolder, "bench.db"));
@@ -44,9 +46,10 @@ public sealed class AppServices : IDisposable
         Monitor = new MonitorService(system, processes, Metrics, Freezes);
         var repairs = new RepairHistory(settings);
         Dumps = new DumpService(dumps, new RecordStore<CrashDump>(database, CrashDump.Kind));
-        Diagnostics = new DiagnosticsService(system, startup, events, new BootStore(database), new ChangeTracker(database, inventory), repairs, Freezes, Performance, Dumps, security, Monitor);
+        Diagnostics = new DiagnosticsService(system, startup, events, new BootStore(database), new ChangeTracker(database, inventory), repairs, Freezes, Performance, Dumps, security, windowsUpdate, Monitor);
         Comparisons = new ComparisonService(new RecordStore<ComparisonCase>(database, ComparisonCase.Kind), Diagnostics, Monitor, Performance, Journal);
         Repairs = new RepairSession(repair, repairs, Journal, Diagnostics);
+        Updates = new UpdateService(programs, drivers, Journal, Diagnostics);
         Alerts = new AlertPolicy(settings);
     }
 
@@ -72,10 +75,15 @@ public sealed class AppServices : IDisposable
     public MonitorService Monitor { get; }
     public DiagnosticsService Diagnostics { get; }
     public RepairSession Repairs { get; }
+    public UpdateService Updates { get; }
+
+    /// <summary>Something that has to end before the program may.</summary>
+    public bool IsBusy => Repairs.IsRunning || Updates.IsRunning;
     public AlertPolicy Alerts { get; }
 
     public static AppServices CreateDefault() => new(DefaultDataFolder, new SystemProbe(), new ProcessProbe(), new StartupStore(),
-        new EventSource(), new InventoryProbe(new StartupStore()), new NetworkProbe(), new ActivityProbe(), new PerformanceProbe(), new DumpSource(), new SecurityProbe(), new RepairService(), new RecycleBin(), CleanupService.DefaultTargets());
+        new EventSource(), new InventoryProbe(new StartupStore()), new NetworkProbe(), new ActivityProbe(), new PerformanceProbe(), new DumpSource(), new SecurityProbe(), new RepairService(),
+        new WindowsUpdateProbe(), new ProgramUpdater(), new DriverStore(), new RecycleBin(), CleanupService.DefaultTargets());
 
     public void Dispose() => Monitor.Dispose();
 

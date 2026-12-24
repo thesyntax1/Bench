@@ -1,8 +1,8 @@
 using System.Globalization;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using Bench.Core.Security;
 using Microsoft.Win32;
+using static Bench.Platform.Automation;
 using static Bench.Platform.Wmi;
 
 namespace Bench.Platform;
@@ -109,31 +109,6 @@ public sealed class SecurityProbe : ISecurityProbe
         thread.Start();
         return thread.Join(TimeSpan.FromSeconds(8)) ? state : DriveEncryption.Unknown;
     }
-
-    private static T? WithObject<T>(string id, Func<object, T?> read) where T : class
-    {
-        if (Type.GetTypeFromProgID(id) is not { } type) return null;
-        object? instance = null;
-        try
-        {
-            instance = Activator.CreateInstance(type);
-            return instance is null ? null : read(instance);
-        }
-        catch (Exception ex) when (ex is COMException or TargetInvocationException or MissingMemberException or InvalidCastException)
-        {
-            return null;
-        }
-        finally
-        {
-            if (instance is not null) Marshal.FinalReleaseComObject(instance);
-        }
-    }
-
-    private static object? Get(object target, string name, params object[] arguments) =>
-        target.GetType().InvokeMember(name, BindingFlags.GetProperty, null, target, arguments, CultureInfo.InvariantCulture);
-
-    private static object? Call(object target, string name, params object[] arguments) =>
-        target.GetType().InvokeMember(name, BindingFlags.InvokeMethod, null, target, arguments, CultureInfo.InvariantCulture);
 
     private static List<LocalAccount>? ReadAccounts()
     {

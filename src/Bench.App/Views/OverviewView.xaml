@@ -6,7 +6,7 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
     <StackPanel MaxWidth="1040" Margin="36,30,36,36">
       <DockPanel Margin="0,0,0,26">
-        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="{i:T overview.refresh}" Command="{Binding Refresh}" />
+        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="{i:T overview.refresh}" Command="{Binding Refresh}" AutomationProperties.AutomationId="Refresh" />
         <StackPanel Margin="0,0,24,0">
           <TextBlock Text="{Binding Headline}" Style="{StaticResource PageTitle}" AutomationProperties.LiveSetting="Polite" />
           <TextBlock Text="{Binding Subline}" Style="{StaticResource MutedText}" Margin="0,4,0,0" />

@@ -3,22 +3,14 @@ using System.Security;
 using Bench.Core.Changes;
 using Bench.Core.Startup;
 using Microsoft.Win32;
+using static Bench.Platform.Devices;
 
 namespace Bench.Platform;
 
 /// <summary>Lists installed programs, third-party drivers, the Windows build and startup entries. Reads only.</summary>
-public sealed unsafe class InventoryProbe(IStartupStore startup) : IInventoryProbe
+public sealed class InventoryProbe(IStartupStore startup) : IInventoryProbe
 {
     private const string UninstallPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
-    // Unplugged devices count too: a USB stick coming and going is not a driver change.
-    private const uint AllDevices = 0, IncludingUnplugged = 1;
-    private const uint StringProperty = 0x12, FileTimeProperty = 0x10;
-
-    private static readonly Guid DriverProperties = new("a8b865dd-2e3d-4094-ad97-e593a70c75d6");
-    private static readonly Native.DevicePropertyKey DriverVersion = new(DriverProperties, 3);
-    private static readonly Native.DevicePropertyKey DriverDescription = new(DriverProperties, 4);
-    private static readonly Native.DevicePropertyKey DriverProvider = new(DriverProperties, 9);
-    private static readonly Native.DevicePropertyKey InstallDate = new(new Guid("83da6326-97a6-4088-9453-a1923f573b29"), 100);
 
     public IReadOnlyList<InventoryItem>? Read(InventoryKind kind)
     {
@@ -95,15 +87,12 @@ public sealed unsafe class InventoryProbe(IStartupStore startup) : IInventoryPro
 
     private static List<InventoryItem>? Drivers()
     {
-        if (Native.CM_Get_Device_ID_List_Size(out var length, null, AllDevices) != 0 || length < 2) return null;
-        var buffer = new char[length];
-        fixed (char* start = buffer)
-            if (Native.CM_Get_Device_ID_List(null, start, length, AllDevices) != 0) return null;
-
+        if (Ids() is not { } ids) return null;
         var found = new List<(string Name, string Version, DateTimeOffset? Installed)>();
-        foreach (var id in new string(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var id in ids)
         {
-            if (Native.CM_Locate_DevNode(out var device, id, IncludingUnplugged) != 0) continue;
+            // Unplugged devices count too: a USB stick coming and going is not a driver change.
+            if (Find(id) is not { } device) continue;
             // Microsoft's own drivers arrive with Windows and are covered by the Windows build.
             if (Text(device, DriverProvider) is not { } provider || provider.Contains("Microsoft", StringComparison.OrdinalIgnoreCase)) continue;
             if (Text(device, DriverDescription) is not { } name || Text(device, DriverVersion) is not { } version) continue;
@@ -117,23 +106,5 @@ public sealed unsafe class InventoryProbe(IStartupStore startup) : IInventoryPro
             var newest = g.GroupBy(d => d.Version).MaxBy(v => Version.TryParse(v.Key, out var number) ? number : new Version(0, 0))!;
             return new InventoryItem(InventoryKind.Driver, g.Key, g.First().Name, newest.Key, newest.Min(d => d.Installed) is { } time ? TimeWindow.Exact(time) : null);
         }).ToList();
-    }
-
-    private static string? Text(uint device, Native.DevicePropertyKey property)
-    {
-        var buffer = stackalloc char[512];
-        uint size = 1024;
-        if (Native.CM_Get_DevNode_Property(device, property, out var type, (byte*)buffer, ref size, 0) != 0 || type != StringProperty || size < 4) return null;
-        var text = new string(buffer, 0, (int)size / sizeof(char)).TrimEnd('\0').Trim();
-        return text.Length > 0 ? text : null;
-    }
-
-    private static DateTimeOffset? Time(uint device, Native.DevicePropertyKey property)
-    {
-        long time = 0;
-        uint size = sizeof(long);
-        return Native.CM_Get_DevNode_Property(device, property, out var type, (byte*)&time, ref size, 0) == 0 && type == FileTimeProperty && time > 0
-            ? DateTimeOffset.FromFileTime(time)
-            : null;
     }
 }

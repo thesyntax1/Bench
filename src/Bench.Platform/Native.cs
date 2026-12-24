@@ -210,4 +210,121 @@ internal static class Native
     [DllImport("kernel32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool FindClose(nint find);
+
+    /// <summary>SP_DEVINFO_DATA.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DeviceInfo
+    {
+        public int Size;
+        public Guid Class;
+        public uint Instance;
+        public nint Reserved;
+    }
+
+    /// <summary>SP_DEVINSTALL_PARAMS.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct DeviceInstallParameters
+    {
+        public int Size;
+        public uint Flags, FlagsEx;
+        public nint Window, FileCallback, FileContext, FileQueue, ClassReserved;
+        public uint Reserved;
+        public fixed char DriverPath[260];
+    }
+
+    /// <summary>SP_DRVINFO_DATA_V2.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct DriverInfo
+    {
+        public int Size;
+        public uint Type;
+        public nint Reserved;
+        public fixed char Description[256];
+        public fixed char Manufacturer[256];
+        public fixed char Provider[256];
+        public System.Runtime.InteropServices.ComTypes.FILETIME Date;
+        public ulong Version;
+    }
+
+    /// <summary>SP_DRVINFO_DETAIL_DATA without the list of hardware ids that follows it.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct DriverDetail
+    {
+        public int Size;
+        public System.Runtime.InteropServices.ComTypes.FILETIME Date;
+        public uint CompatibleOffset, CompatibleLength;
+        public nint Reserved;
+        public fixed char Section[256];
+        public fixed char Inf[260];
+        public fixed char Description[256];
+        public char FirstHardwareId;
+    }
+
+    [DllImport("setupapi.dll", ExactSpelling = true, SetLastError = true)]
+    public static extern nint SetupDiCreateDeviceInfoList(nint setupClass, nint window);
+
+    [DllImport("setupapi.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetupDiDestroyDeviceInfoList(nint set);
+
+    [DllImport("setupapi.dll", EntryPoint = "SetupDiOpenDeviceInfoW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetupDiOpenDeviceInfo(nint set, string id, nint window, uint flags, ref DeviceInfo device);
+
+    [DllImport("setupapi.dll", EntryPoint = "SetupDiGetDeviceInstallParamsW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetupDiGetDeviceInstallParams(nint set, ref DeviceInfo device, ref DeviceInstallParameters parameters);
+
+    [DllImport("setupapi.dll", EntryPoint = "SetupDiSetDeviceInstallParamsW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetupDiSetDeviceInstallParams(nint set, ref DeviceInfo device, ref DeviceInstallParameters parameters);
+
+    [DllImport("setupapi.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetupDiBuildDriverInfoList(nint set, ref DeviceInfo device, uint type);
+
+    [DllImport("setupapi.dll", EntryPoint = "SetupDiEnumDriverInfoW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetupDiEnumDriverInfo(nint set, ref DeviceInfo device, uint type, uint index, ref DriverInfo driver);
+
+    [DllImport("setupapi.dll", EntryPoint = "SetupDiGetDriverInfoDetailW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern unsafe bool SetupDiGetDriverInfoDetail(nint set, ref DeviceInfo device, ref DriverInfo driver, DriverDetail* detail, int size, out int needed);
+
+    [DllImport("newdev.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool DiInstallDevice(nint window, nint set, ref DeviceInfo device, ref DriverInfo driver, uint flags, [MarshalAs(UnmanagedType.Bool)] out bool restart);
+
+    /// <summary>SERVICE_STATUS.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ServiceStatus
+    {
+        public uint Type, State, Accepted, ExitCode, SpecificExitCode, CheckPoint, WaitHint;
+    }
+
+    [DllImport("advapi32.dll", EntryPoint = "OpenSCManagerW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern nint OpenSCManager(string? machine, string? database, uint access);
+
+    [DllImport("advapi32.dll", EntryPoint = "OpenServiceW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern nint OpenService(nint manager, string name, uint access);
+
+    [DllImport("advapi32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool CloseServiceHandle(nint handle);
+
+    [DllImport("advapi32.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool ControlService(nint service, uint control, out ServiceStatus status);
+
+    [DllImport("advapi32.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool QueryServiceStatus(nint service, out ServiceStatus status);
+
+    [DllImport("advapi32.dll", EntryPoint = "StartServiceW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool StartService(nint service, int count, nint arguments);
+
+    [DllImport("advapi32.dll", EntryPoint = "ChangeServiceConfigW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool ChangeServiceConfig(nint service, uint type, uint start, uint errorControl, string? path, string? group, nint tag, string? dependencies, string? account, string? password, string? displayName);
 }

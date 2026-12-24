@@ -39,6 +39,12 @@ public class LocalizationTests
         Check<Bench.Core.Repair.RepairStage>("repair.checking.");
         Check<Bench.Core.Repair.StageOutcome>("repair.result.Image.");
         Check<Bench.Core.Repair.StageOutcome>("repair.result.Files.");
+        Check<Bench.Core.Repair.StageOutcome>("repair.result.Updates.");
+        Check<Updates.UpdateOutcome>("prog.outcome.");
+        Check<Updates.UpdateIssueKind>("wu.title.");
+        Assert.All(Enum.GetValues<Updates.UpdateIssueKind>().Where(k => k != Updates.UpdateIssueKind.Failing), k => Assert.True(Loc.Has("wu.why." + k) && Loc.Has("wu.do." + k), k.ToString()));
+        Assert.All(Enum.GetValues<Updates.UpdateCause>().Where(c => c != Updates.UpdateCause.None), c => Assert.True(Loc.Has("wu.cause." + c) && Loc.Has("wu.do.cause." + c), c.ToString()));
+        Assert.All(Enum.GetValues<Updates.UpdateRemedy>().Where(r => r != Updates.UpdateRemedy.None), r => Assert.True(Loc.Has("wu.remedy." + r), r.ToString()));
 
         Check<Freezes.FreezeCause>("freeze.cause.");
         Check<Freezes.FreezeCause>("freeze.why.");

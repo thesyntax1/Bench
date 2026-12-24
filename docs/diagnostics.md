@@ -136,6 +136,34 @@ Bir ölçümün turları arasındaki fark bu sınırdan büyükse, o fark sını
 
 Günlükte denetimin tamamlandığını gösteren satır yoksa sonuç "sağlam" değil, "denetlenemedi" olur. Disk denetimi yalnızca NTFS sürücülerde sunulur. `chkdsk /scan` kodlarından 5'in "hatalar bulundu ve düzeltildi" anlamı Microsoft belgelerinde yoktur; Windows Server 2025 üzerinde bilerek bozulan bir diskte ölçülmüştür.
 
+## Güncellemeler sayfası
+
+### Windows güncellemeleri
+
+Windows'un kendi kayıtları okunur (`WindowsUpdate.cs`); arama başlatılmaz.
+
+| Sorun | Koşul |
+| --- | --- |
+| Güncellemeler kapatılmış | `NoAutoUpdate` veya `DisableWindowsUpdateAccess` ilkesi açık |
+| Hizmetler kapatılmış | `wuauserv`, `UsoSvc`, `BITS`, `CryptSvc` veya `TrustedInstaller` devre dışı |
+| Güncelleme yüklenemiyor | Son 30 günde hata var ve aynı KB numarası sonradan başarıyla yüklenmemiş. Kullanıcının iptali sayılmaz |
+| Uzun süredir aranmamış | Son başarılı arama 14 günden eski. Duraklatılmış, kapatılmış veya hatalı güncellemede ayrıca bildirilmez |
+| Yer az | Sistem sürücüsünde 10 GB'tan az boş alan |
+
+Bekleyen yeniden başlatma, duraklatma ve kurum sunucusu yalnızca bilgi olarak gösterilir. Sorunlar genel bakışta tek bir "Dikkat" bulgusu olur; az yer için zaten ayrı bir kural vardır.
+
+Hata kodundan çıkarılan neden bir olasılıktır. Tanınmayan kodda neden uydurulmaz, kod gösterilir.
+
+"Sıfırla" kapatılmış hizmetleri Windows'un kendi ayarına döndürür, `SoftwareDistribution` klasörünü kaldırır ve hizmetleri başlatır. Bir güncelleme yükleniyorsa başlamaz. İlkelere dokunmaz.
+
+### Sürücüler
+
+Yalnızca Microsoft dışındaki ve şu an bağlı aygıtların sürücüleri listelenir. Başka sürümler Windows'un sürücü deposundan okunur: aygıta uyan, aynı üreticinin paketleri. Aynı paketi kullanan aynı adlı aygıtlar birlikte değiştirilir. Mavi ekran sayısı, incelenmiş dökümlerde sürücü dosyasının kaç kez öne çıktığıdır.
+
+### Programlar
+
+Liste `winget upgrade` çıktısından okunur. Sürümü bilinmeyen programlar gösterilmez. `winget` uzun kimlikleri tabloda kısaltır; tamamı kurulu paket listesinden kesin olarak bulunamayan program atlanır, çünkü tahmin yanlış programı günceller.
+
 ## Arka plan bildirimi
 
 Pencere kapalıyken ve arka planda çalışma açıkken bulgular saatte bir yenilenir. "Dikkat" ve "Kritik" bulgular bir kez bildirilir. Aynı bulgu ancak önemi artarsa veya en az 7 gün görülmeyip geri gelirse yeniden bildirilir.

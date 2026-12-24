@@ -63,6 +63,8 @@
                       <TextBlock Text="{Binding Suspect}" Style="{StaticResource Body}" Margin="0,2,0,0" Visibility="{Binding Suspect, Converter={StaticResource VisibleWhen}}" />
                       <TextBlock Text="{Binding Why}" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
                       <TextBlock Style="{StaticResource Body}" Margin="0,4,0,0"><Run Text="{i:T finding.suggestion}" FontWeight="SemiBold" /> <Run Text="{Binding Suggestion, Mode=OneWay}" /></TextBlock>
+                      <Button Content="{i:T dump.driver}" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.HelpText="{Binding Suspect}" Visibility="{Binding HasDriver, Converter={StaticResource VisibleWhen}}"
+                              Command="{Binding DataContext.ShowDriver, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                     </StackPanel>
                   </Grid>
                 </Border>

@@ -3,7 +3,7 @@ using Bench.Core.Localization;
 
 namespace Bench.Core.Actions;
 
-public enum ActionKind { StartupDisabled, StartupEnabled, Cleanup, RecycleBinEmptied, DnsFlushed, ProcessEnded, WindowsRepaired, DiskChecked }
+public enum ActionKind { StartupDisabled, StartupEnabled, Cleanup, RecycleBinEmptied, DnsFlushed, ProcessEnded, WindowsRepaired, DiskChecked, DriverChanged, ProgramUpdated, UpdatesReset }
 
 public enum ActionState { Pending, Completed, Undone, Expired, Failed }
 
@@ -24,7 +24,7 @@ public sealed record ActionRecord(
         : Subject);
 
     public bool CanUndo(DateTimeOffset now) => State == ActionState.Completed
-        && Kind is ActionKind.StartupDisabled or ActionKind.StartupEnabled or ActionKind.Cleanup
+        && Kind is ActionKind.StartupDisabled or ActionKind.StartupEnabled or ActionKind.Cleanup or ActionKind.DriverChanged
         && (UndoUntil is null || UndoUntil > now);
 }
 

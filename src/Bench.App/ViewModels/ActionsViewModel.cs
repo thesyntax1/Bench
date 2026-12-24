@@ -131,6 +131,10 @@ public sealed class ActionsViewModel : PageViewModel
             Shell.Notify(Loc.T(result.Skipped == 0 ? "notice.restored" : "notice.restored.partial", Format.Count(result.Restored), Format.Count(result.Skipped)),
                 result.Skipped == 0 ? NoticeKind.Success : NoticeKind.Error);
         }
+        else if (record.Kind == ActionKind.DriverChanged)
+        {
+            await Services.Updates.UndoDriverAsync(record);
+        }
         else
         {
             var enable = record.Kind == ActionKind.StartupDisabled;

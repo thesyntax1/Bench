@@ -43,6 +43,7 @@ public sealed class MainViewModel : ObservableObject, IShell
             new("security", Loc.T("nav.security"), "Icon.Security", new SecurityViewModel(services, this)),
             new("network", Loc.T("nav.network"), "Icon.Network", new NetworkViewModel(services, this)),
             new("repair", Loc.T("nav.repair"), "Icon.Repair", new RepairViewModel(services, this)),
+            new("updates", Loc.T("nav.updates"), "Icon.Updates", new UpdatesViewModel(services, this)),
             new("compare", Loc.T("nav.compare"), "Icon.Compare", new CompareViewModel(services, this)),
             new("actions", Loc.T("nav.actions"), "Icon.Actions", new ActionsViewModel(services, this)),
             new("report", Loc.T("nav.report"), "Icon.Report", new ReportViewModel(services, this)),
@@ -103,6 +104,14 @@ public sealed class MainViewModel : ObservableObject, IShell
             return;
         }
 
+        if (target == FindingTarget.Drivers)
+        {
+            Selected = Items.First(i => i.Id == "updates");
+            ((UpdatesViewModel)Selected.Page).Tab = "drivers";
+            return;
+        }
+
+        if (target == FindingTarget.Updates) ((UpdatesViewModel)Items.First(i => i.Id == "updates").Page).Tab = "windows";
         if (Items.FirstOrDefault(i => i.Id.Equals(target.ToString(), StringComparison.OrdinalIgnoreCase)) is { } item) Selected = item;
     }
 

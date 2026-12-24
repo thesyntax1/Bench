@@ -3,9 +3,9 @@ using System.Text.Json.Serialization;
 
 namespace Bench.Core.Repair;
 
-public enum RepairJob { CheckWindows, RepairWindows, CheckDisk }
+public enum RepairJob { CheckWindows, RepairWindows, CheckDisk, ResetUpdates }
 
-public enum RepairStage { Image, Files, Disk }
+public enum RepairStage { Image, Files, Disk, Updates }
 
 /// <summary><see cref="Damaged"/> means a repair can be tried, <see cref="Unrepairable"/> that it was tried in vain.</summary>
 public enum StageOutcome { Healthy, Damaged, Repaired, Unrepairable, Failed }

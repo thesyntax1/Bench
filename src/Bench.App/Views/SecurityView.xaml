@@ -19,18 +19,7 @@
             <Border Style="{StaticResource Rule}" Padding="0,12">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="26" /><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <Ellipse Width="10" Height="10" Margin="1,5,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
-                  <Ellipse.Style>
-                    <Style TargetType="Ellipse">
-                      <Setter Property="Fill" Value="{DynamicResource Line.Strong}" />
-                      <Style.Triggers>
-                        <DataTrigger Binding="{Binding Level}" Value="Good"><Setter Property="Fill" Value="{DynamicResource Good}" /></DataTrigger>
-                        <DataTrigger Binding="{Binding Level}" Value="Warning"><Setter Property="Fill" Value="{DynamicResource Warn}" /></DataTrigger>
-                        <DataTrigger Binding="{Binding Level}" Value="Bad"><Setter Property="Fill" Value="{DynamicResource Bad}" /></DataTrigger>
-                      </Style.Triggers>
-                    </Style>
-                  </Ellipse.Style>
-                </Ellipse>
+                <Ellipse Style="{StaticResource Dot}" />
                 <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource MutedText}" Margin="0,0,12,0" />
                 <StackPanel Grid.Column="2" Margin="0,0,20,0">
                   <TextBlock Text="{Binding Status}" Style="{StaticResource Body}" FontWeight="SemiBold" />

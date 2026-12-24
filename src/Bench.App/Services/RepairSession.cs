@@ -41,13 +41,15 @@ public sealed class RepairSession(IRepairService service, RepairHistory history,
         if (IsRunning) throw new InvalidOperationException("Another check is running.");
         using var stop = _stop = new CancellationTokenSource();
         (IsRunning, CanStop, Volume, Percent, Activity) = (true, false, volume, 0, Loc.T("repair.starting"));
-        // A check of Windows only reads; the other two may change something and are therefore recorded.
+        // A check of Windows only reads; the others may change something and are therefore recorded.
         var action = job switch
         {
             RepairJob.RepairWindows => journal.Begin(ActionKind.WindowsRepaired, "", "", DateTimeOffset.Now),
+            RepairJob.ResetUpdates => journal.Begin(ActionKind.UpdatesReset, "", "", DateTimeOffset.Now),
             RepairJob.CheckDisk => journal.Begin(ActionKind.DiskChecked, volume, "", DateTimeOffset.Now),
             _ => null,
         };
+        var changes = job is RepairJob.RepairWindows or RepairJob.ResetUpdates;
         string? message = null;
         var good = false;
         try
@@ -55,20 +57,20 @@ public sealed class RepairSession(IRepairService service, RepairHistory history,
             var progress = new Progress<RepairMessage>(m =>
             {
                 if (!IsRunning || stop.IsCancellationRequested) return;
-                CanStop = job != RepairJob.RepairWindows;
+                CanStop = !changes;
                 Percent = m.Percent ?? 0;
-                Activity = Loc.T(job == RepairJob.RepairWindows ? $"repair.fixing.{m.Stage}" : $"repair.checking.{m.Stage}")
+                Activity = Loc.T(changes ? $"repair.fixing.{m.Stage}" : $"repair.checking.{m.Stage}")
                     + (m.Percent is { } p and > 0 ? " · " + Format.Percent(p) : "");
             });
             var results = await service.RunAsync(job, volume, progress, stop.Token);
             var record = new RepairRecord(DateTimeOffset.Now, results);
-            history.Save(volume, record);
+            history.Save(job == RepairJob.ResetUpdates ? RepairHistory.Updates : volume, record);
             if (action is not null)
                 journal.SetState(action.Id, results.Any(r => r.Outcome is StageOutcome.Failed or StageOutcome.Unrepairable) ? ActionState.Failed : ActionState.Completed);
             var failed = results.Any(r => r.Outcome == StageOutcome.Failed);
-            message = Loc.T(failed ? "notice.repair.failed" : record.HasDamage ? "notice.repair.damage"
-                : job == RepairJob.RepairWindows ? "notice.repair.fixed" : "notice.repair.clean");
             good = !failed && !record.HasDamage;
+            message = job == RepairJob.ResetUpdates ? Loc.T(good ? "notice.reset" : "notice.reset.failed") : Loc.T(failed ? "notice.repair.failed" : record.HasDamage ? "notice.repair.damage"
+                : job == RepairJob.RepairWindows ? "notice.repair.fixed" : "notice.repair.clean");
         }
         catch (Exception ex)
         {

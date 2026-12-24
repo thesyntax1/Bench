@@ -10,6 +10,7 @@ using Bench.Core.Processes;
 using Bench.Core.Repair;
 using Bench.Core.Security;
 using Bench.Core.Startup;
+using Bench.Core.Updates;
 
 namespace Bench.App.Services;
 
@@ -29,11 +30,13 @@ public sealed record MachineFacts(
     IReadOnlyList<PerformanceResult> Performances,
     IReadOnlyList<CrashDump> Dumps,
     IReadOnlyList<SecurityCheck> Security,
+    WindowsUpdateState WindowsUpdate,
+    IReadOnlyList<UpdateIssue> UpdateIssues,
     DateTimeOffset Taken);
 
 public sealed class DiagnosticsService(
     ISystemProbe system, IStartupStore startup, IEventSource events, BootStore boots, ChangeTracker changes, RepairHistory repairs,
-    FreezeService freezes, PerformanceService performances, DumpService dumps, ISecurityProbe security, MonitorService monitor)
+    FreezeService freezes, PerformanceService performances, DumpService dumps, ISecurityProbe security, IWindowsUpdateProbe windowsUpdate, MonitorService monitor)
 {
     public static readonly TimeSpan IncidentWindow = TimeSpan.FromDays(30);
     private static readonly TimeSpan FirstReadingLimit = TimeSpan.FromSeconds(5);
@@ -88,6 +91,7 @@ public sealed class DiagnosticsService(
             Performances = facts.Performances,
             Dumps = facts.Dumps,
             Security = facts.Security,
+            UpdateIssues = facts.UpdateIssues,
             Processes = monitor.Groups().Select(g => (g, Explain(g))).ToList(),
         });
     }
@@ -100,11 +104,12 @@ public sealed class DiagnosticsService(
         var volumes = Try(system.GetVolumes, []);
         var hardware = Try(system.GetHardware, HardwareSnapshot.Unavailable);
         var now = DateTimeOffset.Now;
+        var updates = Try(windowsUpdate.Read, new WindowsUpdateState());
         return new MachineFacts(system.GetSystemInfo(), volumes, hardware,
             Try(startup.Read, []), performance, Try(() => ReadBoots(performance), []), incidents, since,
             Try(ReadChanges, []), Try(() => ReadRepairs(volumes), new Dictionary<string, RepairRecord>()),
             Try(freezes.Read, []), Try(performances.Read, []), Try(dumps.Read, []),
-            Try(() => SecurityAudit.Evaluate(security.Read(), hardware.Battery is not null, now), []), now);
+            Try(() => SecurityAudit.Evaluate(security.Read(), hardware.Battery is not null, now), []), updates, WindowsUpdateAudit.Evaluate(updates, now), now);
     }
 
     private IReadOnlyList<BootRecord> ReadBoots(BootPerformance performance)
