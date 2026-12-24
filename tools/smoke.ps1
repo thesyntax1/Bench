@@ -450,9 +450,6 @@ Enter-FileName $paper
 Wait-For 'The service report' 90 { Test-Path $paper }
 Start-Sleep -Seconds 12
 Save-Screen 'service-report'
-[Windows.Forms.SendKeys]::SendWait('{END}{UP 14}')
-Start-Sleep -Seconds 2
-Save-Screen 'service-report-end'
 $sheets = [regex]::Matches([Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($paper)), '/Type\s*/Page\b').Count
 Write-Result 'Service report' "$([math]::Round((Get-Item $paper).Length / 1KB)) KB PDF, pages: $sheets"
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force

@@ -25,7 +25,7 @@ public static class PdfPrinter
         {
             var page = Path.Combine(folder, "report.html");
             var result = Path.Combine(folder, "report.pdf");
-            await File.WriteAllTextAsync(page, html.Replace("</head>", $"<style>@page{{size:{Paper(RegionInfo.CurrentRegion)};margin:12mm}}</style></head>")).ConfigureAwait(false);
+            await File.WriteAllTextAsync(page, html.Replace("</head>", $"<style>@page{{size:{Paper(RegionInfo.CurrentRegion)};margin:10mm 12mm}}</style></head>")).ConfigureAwait(false);
             var start = new ProcessStartInfo(browser) { UseShellExecute = false, CreateNoWindow = true };
             foreach (var argument in new[]
             {
