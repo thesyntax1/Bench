@@ -300,34 +300,43 @@ Save-Screen 'updates-driver-undone'
 Write-Result 'Driver change' "2.0.0.0 -> 1.0.0.0 -> 2.0.0.0`n$(Get-Texts 40)"
 & "$PSScriptRoot\testdriver.ps1" -Remove
 
-# Programs: an old version is installed and has to be found and updated.
+# Programs: old versions are installed and have to be found and updated one after the other.
 $winget = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
 Show-Page 'updates'
 Select-Part 'PartPrograms'
 if (Test-Path $winget) {
-    $program = $null
-    foreach ($candidate in @('AntibodySoftware.WizTree', '4.30'), @('voidtools.Everything', '1.4.1.1024'), @('Notepad++.Notepad++', '8.9.1')) {
+    $old = @()
+    foreach ($candidate in @('voidtools.Everything', '1.4.1.1024'), @('Notepad++.Notepad++', '8.9.1')) {
         $said = & $winget install --id $candidate[0] --exact --version $candidate[1] --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity | Out-String
-        if ($LASTEXITCODE -eq 0) { $program = $candidate; break }
-        Write-Result "winget install $($candidate[0])" "$LASTEXITCODE $($said.Substring([Math]::Max(0, $said.Length - 400)))"
+        if ($LASTEXITCODE -eq 0) { $old += $candidate[0] }
+        else { Write-Result "winget install $($candidate[0])" "$LASTEXITCODE $($said.Substring([Math]::Max(0, $said.Length - 400)))" }
     }
 
-    $table = & $winget upgrade --source winget --accept-source-agreements --disable-interactivity | Out-String
-    Write-Result 'winget' ($table.Substring([Math]::Max(0, $table.Length - 3000)))
     Invoke-Button (Find-ById 'FindUpdates')
     Wait-For 'The search for updates' 180 { (Find-ById 'FindUpdates').Current.IsEnabled }
     Save-Screen 'updates-programs'
-    Write-Result 'Programs' (Get-Texts 80)
-    if ($program) {
-        Invoke-Button (Find-ById "Update $($program[0])")
+    $boxes = @(Find-All $window ([Windows.Automation.ControlType]::CheckBox) | Where-Object { $_.Current.AutomationId -like 'Select *' })
+    $choices = foreach ($box in $boxes) {
+        $toggle = $box.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+        "$($box.Current.AutomationId): $($toggle.Current.ToggleState)"
+        if (($toggle.Current.ToggleState -eq 'On') -ne ($box.Current.AutomationId.Substring(7) -in $old)) { $toggle.Toggle() }
+    }
+    Write-Result 'Programs' "$(Get-Texts 20)`n$($choices -join "`n")"
+    if ($old) {
+        Start-Sleep -Seconds 1
+        Invoke-Button (Find-ById 'UpdateSelected')
         Start-Sleep -Seconds 1
         Save-Screen 'updates-program-confirm'
         Invoke-Button (Find-ById 'Confirm')
         Start-Sleep -Seconds 3
         Save-Screen 'updates-program-running'
-        Wait-For 'The update of the program' 300 { -not (Find-ById "Update $($program[0])") }
+        $running = Get-Texts 7
+        Wait-For 'The update of the programs' 400 { -not ($old | Where-Object { Find-ById "Update $_" }) }
+        Start-Sleep -Seconds 8
         Save-Screen 'updates-program-done'
-        Write-Result 'Program updated' "$program`n$(Get-Texts 80)`n$(& $winget list --id $program[0] --exact --disable-interactivity | Out-String)"
+        $left = @(Find-All $window ([Windows.Automation.ControlType]::CheckBox) | Where-Object { $_.Current.AutomationId -like 'Select *' }).Count
+        Write-Result 'Programs updated' "$running`n$(foreach ($id in $old) { & $winget list --id $id --exact --disable-interactivity | Select-Object -Last 1 })"
+        if ($left -ne $boxes.Count - $old.Count) { throw "$($boxes.Count) updates before, $left after $($old.Count) were installed" }
     }
 }
 else { Write-Result 'Programs' "No winget on this PC. $(Get-Texts 30)" }

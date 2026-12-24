@@ -2,7 +2,20 @@ using Bench.Core.Localization;
 
 namespace Bench.Core.Updates;
 
-public sealed record ProgramUpdate(string Id, string Name, string Installed, string Available);
+public sealed record ProgramUpdate(string Id, string Name, string Installed, string Available)
+{
+    /// <summary>From this number on a program counts its monthly releases, like browsers do, and a step means nothing.</summary>
+    private const int CountsReleases = 40;
+
+    /// <summary>The first number goes up, 7.0 to 9.0. Such a step can break files, add-ons or databases of the old version.</summary>
+    public bool IsMajor => First(Installed) is { } from && First(Available) is { } to && to > from && from < CountsReleases;
+
+    private static int? First(string version)
+    {
+        var digits = new string(version.SkipWhile(c => !char.IsAsciiDigit(c)).TakeWhile(char.IsAsciiDigit).ToArray());
+        return int.TryParse(digits, out var number) ? number : null;
+    }
+}
 
 public enum UpdateOutcome { Done, Restart, InUse, Busy, Cancelled, NoSpace, NoNetwork, Blocked, NotApplicable, Failed }
 

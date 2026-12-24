@@ -28,7 +28,7 @@
         <DockPanel Margin="0,24,0,0">
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
             <Button Content="{i:T prog.find}" Command="{Binding Find}" AutomationProperties.AutomationId="FindUpdates" />
-            <Button Content="{i:T prog.all}" Command="{Binding UpdateAll}" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Visibility="{Binding HasSeveral, Converter={StaticResource VisibleWhen}}" AutomationProperties.AutomationId="UpdateAll" />
+            <Button Content="{i:T prog.selected}" Command="{Binding UpdateSelected}" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Visibility="{Binding HasSeveral, Converter={StaticResource VisibleWhen}}" AutomationProperties.AutomationId="UpdateSelected" />
           </StackPanel>
           <StackPanel Margin="0,0,24,0">
             <TextBlock Text="{i:T prog.title}" Style="{StaticResource SectionTitle}" />
@@ -41,12 +41,13 @@
             <DataTemplate>
               <Border Style="{StaticResource Rule}" Padding="0,12">
                 <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="26" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                  <Ellipse Style="{StaticResource Dot}" />
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="32" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                  <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top" AutomationProperties.Name="{Binding SelectLabel}" AutomationProperties.AutomationId="{Binding Update.Id, StringFormat=Select {0}}" Visibility="{Binding CanUpdate, Converter={StaticResource VisibleWhen}}" />
+                  <Ellipse Style="{StaticResource Dot}" Margin="4,5,0,0" Visibility="{Binding CanUpdate, Converter={StaticResource VisibleWhen}, ConverterParameter=not}" />
                   <StackPanel Grid.Column="1" Margin="0,0,20,0">
                     <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding Version}" Style="{StaticResource MutedText}" Margin="0,2,0,0" />
-                    <TextBlock Text="{Binding Result}" Style="{StaticResource Body}" Margin="0,4,0,0" Visibility="{Binding Result, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Text="{Binding Note}" Style="{StaticResource Body}" Margin="0,4,0,0" Visibility="{Binding Note, Converter={StaticResource VisibleWhen}}" />
                   </StackPanel>
                   <Button Grid.Column="2" Content="{i:T prog.update}" VerticalAlignment="Center" CommandParameter="{Binding}" AutomationProperties.AutomationId="{Binding Update.Id, StringFormat=Update {0}}" AutomationProperties.HelpText="{Binding Name}"
                           Command="{Binding DataContext.Update, RelativeSource={RelativeSource AncestorType=UserControl}}" Visibility="{Binding CanUpdate, Converter={StaticResource VisibleWhen}}" />

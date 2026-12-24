@@ -164,6 +164,8 @@ Yalnızca Microsoft dışındaki ve şu an bağlı aygıtların sürücüleri li
 
 Liste `winget upgrade` çıktısından okunur. Sürümü bilinmeyen programlar gösterilmez. `winget` uzun kimlikleri tabloda kısaltır; tamamı kurulu paket listesinden kesin olarak bulunamayan program atlanır, çünkü tahmin yanlış programı günceller.
 
+İlk sürüm sayısı artıyorsa (7.0 → 9.0) program baştan seçili gelmez: eski dosyalar, eklentiler veya veritabanları yeni sürümle açılmayabilir. İlk sayısı 40 veya üzeri olan programlar, tarayıcılar gibi her ay sayı artırdığı için bunun dışındadır.
+
 ## Arka plan bildirimi
 
 Pencere kapalıyken ve arka planda çalışma açıkken bulgular saatte bir yenilenir. "Dikkat" ve "Kritik" bulgular bir kez bildirilir. Aynı bulgu ancak önemi artarsa veya en az 7 gün görülmeyip geri gelirse yeniden bildirilir.

@@ -63,6 +63,15 @@ public class UpdateTests
     }
 
     [Theory]
+    [InlineData("7.0.50", "9.0.9", true)]
+    [InlineData("< 3.6.5", "4.1.1", true)]
+    [InlineData("4.5.0", "4.6.0", false)]
+    [InlineData("159.0.8154.59", "160.0.1", false)]
+    [InlineData("Unknown", "2.0", false)]
+    public void Big_version_steps_are_told_from_monthly_releases(string installed, string available, bool major) =>
+        Assert.Equal(major, new ProgramUpdate("A.B", "A", installed, available).IsMajor);
+
+    [Theory]
     [InlineData(0, UpdateOutcome.Done)]
     [InlineData(unchecked((int)0x8A150109), UpdateOutcome.Restart)]
     [InlineData(unchecked((int)0x8A150101), UpdateOutcome.InUse)]

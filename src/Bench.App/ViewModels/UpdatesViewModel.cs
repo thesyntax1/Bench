@@ -9,7 +9,22 @@ using Bench.Core.Updates;
 
 namespace Bench.App.ViewModels;
 
-public sealed record ProgramRow(ProgramUpdate Update, string Name, string Version, string Result, ResultLevel Level, bool CanUpdate) : Row;
+public sealed class ProgramRow(ProgramUpdate update, UpdateResult? result, bool selected, Action<ProgramUpdate, bool> changed) : ObservableObject
+{
+    public ProgramUpdate Update { get; } = update;
+    public string Name => Update.Name;
+    public string SelectLabel => Loc.T("prog.select", Update.Name);
+    public string Version => Loc.T("prog.version", Update.Installed, Update.Available);
+    public string Note => result?.Text ?? (Update.IsMajor ? Loc.T("prog.major") : "");
+    public ResultLevel Level => result is null ? ResultLevel.Unknown : result.IsDone ? ResultLevel.Good : ResultLevel.Warning;
+    public bool CanUpdate => result is not { IsDone: true };
+
+    public bool IsSelected
+    {
+        get;
+        set { if (Set(ref field, value)) changed(Update, value); }
+    } = selected;
+}
 
 public sealed record DriverVersionRow(InstalledDriver Driver, DriverVersion Version, string Text) : Row;
 
@@ -22,10 +37,13 @@ public sealed class UpdatesViewModel : PageViewModel
 {
     private const int NamedPrograms = 8;
 
+    /// <summary>What the user ticked or cleared; the lists are built anew after every change.</summary>
+    private readonly Dictionary<ProgramUpdate, bool> _choices = [];
+
     public UpdatesViewModel(AppServices services, IShell shell) : base(services, shell)
     {
         Find = Command(FindAsync, () => Session.CanUpdatePrograms && !Session.IsRunning);
-        UpdateAll = Command(() => UpdateAsync(Waiting()), () => !Session.IsRunning && Find is { IsRunning: false } && Waiting().Count > 1);
+        UpdateSelected = Command(() => UpdateAsync(Selected()), () => Idle() && !Find.IsRunning && Selected().Count > 0);
         Update = Command<ProgramRow>(r => UpdateAsync([r.Update]), Idle);
         ReadDrivers = Command(ReadDriversAsync, Idle);
         SwitchDriver = Command<DriverVersionRow>(SwitchDriverAsync, Idle);
@@ -40,7 +58,7 @@ public sealed class UpdatesViewModel : PageViewModel
     public RepairSession Repairs => Services.Repairs;
     public AsyncCommand Find { get; }
     public AsyncCommand Update { get; }
-    public AsyncCommand UpdateAll { get; }
+    public AsyncCommand UpdateSelected { get; }
     public AsyncCommand ReadDrivers { get; }
     public AsyncCommand SwitchDriver { get; }
     public AsyncCommand Remedy { get; }
@@ -96,14 +114,13 @@ public sealed class UpdatesViewModel : PageViewModel
 
     private IReadOnlyList<ProgramUpdate> Waiting() => (Session.Found ?? []).Where(u => Session.Result(u) is not { IsDone: true }).ToList();
 
+    private IReadOnlyList<ProgramUpdate> Selected() => Waiting().Where(IsSelected).ToList();
+
+    private bool IsSelected(ProgramUpdate update) => _choices.GetValueOrDefault(update, !update.IsMajor);
+
     private void ShowPrograms()
     {
-        Programs = (Session.Found ?? []).Select(u =>
-        {
-            var result = Session.Result(u);
-            return new ProgramRow(u, u.Name, Loc.T("prog.version", u.Installed, u.Available), result?.Text ?? "",
-                result is null ? ResultLevel.Unknown : result.IsDone ? ResultLevel.Good : ResultLevel.Warning, result is not { IsDone: true });
-        }).ToList();
+        Programs = (Session.Found ?? []).Select(u => new ProgramRow(u, Session.Result(u), IsSelected(u), (update, selected) => _choices[update] = selected)).ToList();
         var waiting = Waiting().Count;
         HasSeveral = waiting > 1;
         ProgramSummary = !Session.CanUpdatePrograms ? Loc.T("prog.missing")
