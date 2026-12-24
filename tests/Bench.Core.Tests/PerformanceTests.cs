@@ -126,6 +126,18 @@ public class PerformanceTests
         Assert.Throws<ArgumentException>(() => ComparisonReport.ToHtml(item with { After = null }, system, ServiceProfile.Empty, null, "1.0", true));
     }
 
+    [Theory]
+    [InlineData(-50, ComparisonVerdict.Same)]
+    [InlineData(-300, ComparisonVerdict.Neutral)]
+    [InlineData(-2000, ComparisonVerdict.Worse)]
+    [InlineData(300, ComparisonVerdict.Better)]
+    public void A_small_loss_of_space_is_not_called_worse(int megabytes, ComparisonVerdict expected)
+    {
+        var before = State(0, 20L << 30, 5, 40, null);
+        var after = State(1, (20L << 30) + ((long)megabytes << 20), 5, 40, null);
+        Assert.Equal(expected, Comparer.Compare(before, after).Lines[0].Verdict);
+    }
+
     private static PerformanceResult Result(int day, double cpu, double read) => new("r" + day, Start.AddDays(day), "C:", PerformanceResult.CurrentVersion, false, 3,
         [new Measurement(PerformanceMetric.CpuSingle, cpu, 2), new Measurement(PerformanceMetric.DiskRead, read, 2)]);
 

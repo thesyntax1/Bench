@@ -450,7 +450,7 @@ Enter-FileName $paper
 Wait-For 'The service report' 90 { Test-Path $paper }
 Start-Sleep -Seconds 12
 Save-Screen 'service-report'
-[Windows.Forms.SendKeys]::SendWait('{END}{PGUP}')
+[Windows.Forms.SendKeys]::SendWait('{END}{UP 14}')
 Start-Sleep -Seconds 2
 Save-Screen 'service-report-end'
 $sheets = [regex]::Matches([Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($paper)), '/Type\s*/Page\b').Count
@@ -478,7 +478,8 @@ if ($Repair) {
 }
 
 Show-Page 'overview'
-if (-not (Find-ById 'ReviewHeadline')) { throw 'The first weekly review is missing' }
+# It waits for the end of a test and is then made within a minute.
+Wait-For 'The first weekly review' 100 { Find-ById 'ReviewHeadline' }
 $scroll = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::IsScrollPatternAvailableProperty, $true)
 foreach ($area in $window.FindAll([Windows.Automation.TreeScope]::Descendants, $scroll)) {
     $pattern = $area.GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern)

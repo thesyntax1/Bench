@@ -146,7 +146,7 @@ Hatasız bir test sorunu dışlamaz. Ekran kartı oyun çizerek değil hesaplama
 
 ## Önce ve sonra
 
-İki durum yan yana konur. Aynı sayılan farklar: boş alanda 100 MB, bellekte 5 puan, boştaki işlemci yükünde 10 puan, açılış süresinde %15, performansta yukarıdaki sınırlar. Açılış süresi ancak ilk ölçümden sonra Windows yeniden başlatıldıysa karşılaştırılır. Çalışan program sayısı gösterilir ama yorumlanmaz.
+İki durum yan yana konur. Aynı sayılan farklar: boş alanda 100 MB, bellekte 5 puan, boştaki işlemci yükünde 10 puan, açılış süresinde %15, performansta yukarıdaki sınırlar. Boş alan kaybı 1 GB'tan azsa gösterilir ama kötüleşme sayılmaz. Açılış süresi ancak ilk ölçümden sonra Windows yeniden başlatıldıysa karşılaştırılır. Çalışan program sayısı gösterilir ama yorumlanmaz.
 
 ## Onarım sayfası
 

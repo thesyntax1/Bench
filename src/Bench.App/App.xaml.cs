@@ -12,6 +12,7 @@ namespace Bench.App;
 public partial class App : Application
 {
     private static readonly TimeSpan WatchInterval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan BusyInterval = TimeSpan.FromMinutes(1);
     private readonly EventWaitHandle _show;
     private readonly bool _startHidden;
     private AppServices? _services;
@@ -95,11 +96,17 @@ public partial class App : Application
         while (true)
         {
             await Task.Delay(wait);
+            // Readings under the load of a test or a repair would say nothing about the week.
+            if (services.IsBusy || services.Freezes.Paused)
+            {
+                wait = BusyInterval;
+                continue;
+            }
+
             wait = WatchInterval;
             try
             {
-                // Readings under the load of a test or a repair would say nothing about the week.
-                var review = services.IsBusy ? null : await services.Reviews.CheckAsync();
+                var review = await services.Reviews.CheckAsync();
                 if (_tray is null)
                 {
                     await Task.Run(services.Diagnostics.CheckForChanges);

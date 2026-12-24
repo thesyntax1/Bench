@@ -7,6 +7,9 @@ namespace Bench.Core.Comparison;
 public static class Comparer
 {
     private const long MinSpace = 100L << 20;
+
+    /// <summary>Windows itself takes and returns some hundred megabytes; less than this is no deterioration.</summary>
+    private const long MinLoss = 1L << 30;
     private const double MinLoadPoints = 10;
     private const double MinMemoryPoints = 5;
     private const double MinBootPercent = 15;
@@ -19,7 +22,7 @@ public static class Comparer
             if (before.Drives.FirstOrDefault(d => d.Drive.Equals(drive.Drive, StringComparison.OrdinalIgnoreCase)) is not { } old) continue;
             var gained = drive.FreeBytes - old.FreeBytes;
             lines.Add(new ComparisonLine(Loc.T("compare.free", drive.Drive), Format.Bytes(old.FreeBytes), Format.Bytes(drive.FreeBytes),
-                Math.Abs(gained) < MinSpace ? Same : Sign(gained) + Format.Bytes(Math.Abs(gained)), Verdict(gained, MinSpace)));
+                Math.Abs(gained) < MinSpace ? Same : Sign(gained) + Format.Bytes(Math.Abs(gained)), gained is <= -MinSpace and > -MinLoss ? ComparisonVerdict.Neutral : Verdict(gained, MinSpace)));
         }
 
         if (before.StartupPrograms is { } startupBefore && after.StartupPrograms is { } startupAfter)
