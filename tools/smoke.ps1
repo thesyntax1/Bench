@@ -453,7 +453,8 @@ Save-Screen 'service-report'
 [Windows.Forms.SendKeys]::SendWait('{END}')
 Start-Sleep -Seconds 2
 Save-Screen 'service-report-end'
-Write-Result 'Service report' "$([math]::Round((Get-Item $paper).Length / 1KB)) KB PDF"
+$pages = [regex]::Matches([Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($paper)), '/Type\s*/Page\b').Count
+Write-Result 'Service report' "$([math]::Round((Get-Item $paper).Length / 1KB)) KB PDF, pages: $pages"
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force
 
 if ($Repair) {

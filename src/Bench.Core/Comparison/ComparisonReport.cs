@@ -80,6 +80,7 @@ public static class ComparisonReport
         .business{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:28px}
         .business b{font-size:17px}.business p{margin:4px 0 0;color:var(--mut);white-space:pre-line}.business img{max-width:240px;max-height:80px}
         .sign{display:flex;gap:48px;margin-top:72px;break-inside:avoid}.sign div{flex:1;border-top:1px solid var(--fg);padding-top:6px;color:var(--mut)}
+        @media print{body{font-size:12px;line-height:1.45}h2{margin:20px 0 6px}th,td{padding:4px 12px 4px 0}dl{gap:2px 20px}.business{padding-bottom:12px;margin-bottom:20px}.sign{margin-top:56px}footer{margin-top:22px;padding-top:8px;break-before:avoid}}
         """;
 
     private static void Findings(StringBuilder b, string key, IReadOnlyList<KnownFinding> findings, string style)

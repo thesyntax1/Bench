@@ -732,7 +732,7 @@
   "report.col.metric": "Measurement",
   "report.col.value": "Value",
   "report.col.baseline": "First results",
-  "compare.intro": "Measure before and after a repair, a cleanup or a new part. Bench shows side by side what changed and prepares a one-page report.",
+  "compare.intro": "Measure before and after a repair, a cleanup or a new part. Bench shows side by side what changed and prepares a report you can print.",
   "compare.step1": "1. Record the present state",
   "compare.step1.why": "Do this before you start working. Close open programs for better results.",
   "compare.title": "Name of the job (optional)",

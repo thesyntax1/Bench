@@ -732,7 +732,7 @@
   "report.col.metric": "Ölçüm",
   "report.col.value": "Değer",
   "report.col.baseline": "İlk sonuçlar",
-  "compare.intro": "Bir onarım, temizlik veya parça değişikliğinden önce ve sonra ölç. Bench neyin değiştiğini yan yana gösterir ve tek sayfalık bir rapor hazırlar.",
+  "compare.intro": "Bir onarım, temizlik veya parça değişikliğinden önce ve sonra ölç. Bench neyin değiştiğini yan yana gösterir ve yazdırabileceğin bir rapor hazırlar.",
   "compare.step1": "1. Şu anki durumu kaydet",
   "compare.step1.why": "İşe başlamadan önce yap. Açık programları kapatırsan sonuçlar daha doğru olur.",
   "compare.title": "İşin adı (isteğe bağlı)",
