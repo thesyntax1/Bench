@@ -220,15 +220,15 @@ public class PlatformTests
     }
 
     [Fact]
-    public void Shader_and_processor_calculate_the_same()
+    public async Task Shader_and_processor_calculate_the_same()
     {
         // Machines without a graphics card have the one that Windows calculates itself.
         using var load = GraphicsLoad.Software();
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var work = Task.Run(() => load.Work(0, stop.Token));
-        while (!work.IsCompleted && load.Result().Checks < 20) Thread.Sleep(100);
+        while (!work.IsCompleted && load.Result().Checks < 20) await Task.Delay(100);
         stop.Cancel();
-        work.Wait();
+        await work;
         var result = load.Result();
         Assert.True(result is { WasTested: true, Errors: 0, Code: 0 }, result.ToString());
     }
