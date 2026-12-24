@@ -423,10 +423,10 @@ New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Force | New-ItemProperty -Nam
 Set-Text (Find-ById 'Customer') 'Jane Example'
 Set-Text (Find-ById 'Reference') '2026-017'
 Invoke-Button (Find-ById 'CompareSave')
-$condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
-Wait-For 'The file dialog' 30 { $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition) }
+$modal = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
+Wait-For 'The file dialog' 30 { $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $modal) }
 Start-Sleep -Seconds 2
-$dialog = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
+$dialog = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $modal)
 Set-Text (Find-All $dialog ([Windows.Automation.ControlType]::Edit) | Where-Object { $_.Current.AutomationId -eq '1001' } | Select-Object -First 1) $paper
 Save-Screen 'service-dialog'
 Invoke-Button (Find-All $dialog ([Windows.Automation.ControlType]::Button) | Where-Object { $_.Current.AutomationId -eq '1' } | Select-Object -First 1)

@@ -44,13 +44,24 @@ public sealed class StressViewModel : PageViewModel
     public IReadOnlyList<Choice> Drives { get; private set => Set(ref field, value); } = [];
     public string Drive { get; set => Set(ref field, value); } = "";
 
-    public bool IsRunning { get; private set => Set(ref field, value); }
+    public bool IsRunning
+    {
+        get;
+        private set { if (Set(ref field, value)) Raise(nameof(IsEmpty)); }
+    }
+
     public double Percent { get; private set => Set(ref field, value); }
     public string Progress { get; private set => Set(ref field, value); } = "";
     public string LiveHeat { get; private set => Set(ref field, value); } = "";
     public IReadOnlyList<StressPartRow> LiveParts { get; private set => Set(ref field, value); } = [];
 
-    public IReadOnlyList<StressRunRow> Runs { get; private set => Set(ref field, value); } = [];
+    public IReadOnlyList<StressRunRow> Runs
+    {
+        get;
+        private set { if (Set(ref field, value)) Raise(nameof(IsEmpty)); }
+    } = [];
+
+    public bool IsEmpty => !IsRunning && Runs.Count == 0;
     public string Headline { get; private set => Set(ref field, value); } = "";
     public string Note { get; private set => Set(ref field, value); } = "";
     public string Detail { get; private set => Set(ref field, value); } = "";
