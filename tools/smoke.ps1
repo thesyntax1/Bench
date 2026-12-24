@@ -152,6 +152,17 @@ function Set-Text($Box, [string]$Text) {
     $Box.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
 }
 
+# The folder must not be the temporary one: its short name can contain a tilde, which is Enter for SendKeys.
+function Enter-FileName([string]$Path) {
+    $modal = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
+    Wait-For 'The file dialog' 30 { $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $modal) }
+    Start-Sleep -Seconds 2
+    # The box with the file name has the focus and its text is selected.
+    [Windows.Forms.SendKeys]::SendWait($Path)
+    Start-Sleep -Seconds 1
+    [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+}
+
 function Wait-For([string]$What, [int]$Seconds, [scriptblock]$Condition) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     while (-not (& $Condition)) {
@@ -407,6 +418,18 @@ Show-Page 'settings'
 (Find-ById 'Business').SetFocus()
 Set-Text (Find-ById 'Business') 'Example PC Service'
 Set-Text (Find-ById 'BusinessContact') "12 Station Road`n+44 20 7946 0000"
+$logo = Join-Path $env:PUBLIC 'bench-logo.png'
+$image = [Drawing.Bitmap]::new(1200, 300)
+$graphics = [Drawing.Graphics]::FromImage($image)
+$graphics.FillEllipse([Drawing.Brushes]::SeaGreen, 10, 10, 280, 280)
+$graphics.DrawString('EXAMPLE', [Drawing.Font]::new('Segoe UI', 120, [Drawing.FontStyle]::Bold), [Drawing.Brushes]::Black, 300, 30)
+$image.Save($logo)
+$graphics.Dispose()
+$image.Dispose()
+Invoke-Button (Find-ById 'ChooseLogo')
+Enter-FileName $logo
+Wait-For 'The logo' 20 { Find-ById 'RemoveLogo' }
+(Find-ById 'RemoveLogo').SetFocus()
 Start-Sleep -Seconds 1
 Save-Screen 'settings-business'
 
@@ -418,23 +441,18 @@ Write-Result 'Comparison' (Get-Texts 90)
 if ((Get-Texts 90) -match 'Bench\.exe') { throw 'Bench took its own speed test for a problem' }
 
 # The service report, saved through the file dialog of Windows and printed by Edge.
-# Not the temporary folder: its short name can contain a tilde, which is Enter for SendKeys.
 $paper = Join-Path $env:PUBLIC 'bench-service.pdf'
 New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Force | New-ItemProperty -Name HideFirstRunExperience -Value 1 -PropertyType DWord -Force | Out-Null
 Set-Text (Find-ById 'Customer') 'Jane Example'
 Set-Text (Find-ById 'Reference') '2026-017'
 Invoke-Button (Find-ById 'CompareSave')
-$modal = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
-Wait-For 'The file dialog' 30 { $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $modal) }
-Start-Sleep -Seconds 2
-# The box with the file name has the focus and its text is selected.
-[Windows.Forms.SendKeys]::SendWait($paper)
-Start-Sleep -Seconds 1
-Save-Screen 'service-dialog'
-[Windows.Forms.SendKeys]::SendWait('{ENTER}')
+Enter-FileName $paper
 Wait-For 'The service report' 90 { Test-Path $paper }
 Start-Sleep -Seconds 12
 Save-Screen 'service-report'
+[Windows.Forms.SendKeys]::SendWait('{END}')
+Start-Sleep -Seconds 2
+Save-Screen 'service-report-end'
 Write-Result 'Service report' "$([math]::Round((Get-Item $paper).Length / 1KB)) KB PDF"
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force
 

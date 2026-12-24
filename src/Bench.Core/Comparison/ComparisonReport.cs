@@ -18,10 +18,10 @@ public static class ComparisonReport
     {
         var after = item.After ?? throw new ArgumentException("The second measurement is missing.", nameof(item));
         var result = Comparer.Compare(item.Before, after);
-        var title = item.Title.Length > 0 ? item.Title : Loc.T("compare.report.title");
+        var business = profile.Business.Trim();
+        var title = item.Title.Length > 0 ? item.Title : Loc.T(business.Length > 0 ? "compare.report.service" : "compare.report.title");
         var b = new StringBuilder(8 * 1024);
         b.Append($"<!doctype html><html lang=\"{Loc.Language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{E(title)}</title><style>{ReportBuilder.Css}{Css}</style></head><body><main>");
-        var business = profile.Business.Trim();
         if (business.Length > 0 || profile.Logo is not null || profile.Contact.Trim().Length > 0)
             b.Append($"<div class=\"business\"><div><b>{E(business)}</b><p>{E(profile.Contact.Trim())}</p></div>{(profile.Logo is null ? "" : LogoMark)}</div>");
         b.Append($"<header><h1>{E(title)}</h1><p>{E(Loc.T("compare.period", Format.DateTime(item.Before.Time), Format.DateTime(after.Time)))}</p></header>");
@@ -29,9 +29,9 @@ public static class ComparisonReport
         var facts = new List<KeyValuePair<string, string>>();
         if (item.Customer.Trim().Length > 0) facts.Add(new(Loc.T("compare.customer"), item.Customer.Trim()));
         if (item.Reference.Trim().Length > 0) facts.Add(new(Loc.T("compare.reference"), item.Reference.Trim()));
+        if (!hideIdentity) facts.Add(new(Loc.T("compare.pc"), system.MachineName));
         facts.AddRange(
         [
-            new(Loc.T("compare.pc"), system.MachineName),
             new("Windows", $"{system.OsName} ({system.OsBuild})"),
             new(Loc.T("health.cpu"), system.CpuName),
             new(Loc.T("health.memory"), Format.Bytes(system.MemoryTotal)),
@@ -42,6 +42,14 @@ public static class ComparisonReport
         {
             ReportBuilder.Section(b, "compare.note");
             b.Append($"<p style=\"white-space:pre-line\">{E(item.Note.Trim())}</p>");
+        }
+
+        if (item.Work.Count > 0)
+        {
+            ReportBuilder.Section(b, "compare.work");
+            b.Append("<ul>");
+            foreach (var w in item.Work) b.Append($"<li>{E(w.Text)} <span class=\"muted\">{E(Format.DateTime(w.Time))}{(w.ByBench ? "" : " · " + E(Loc.T("compare.noticed")))}</span></li>");
+            b.Append("</ul>");
         }
 
         Findings(b, "compare.gone", result.Gone, "good");
@@ -57,14 +65,6 @@ public static class ComparisonReport
         }
 
         b.Append($"</tbody></table><p class=\"muted\">{E(Loc.T("compare.fair"))}</p>");
-
-        if (item.Work.Count > 0)
-        {
-            ReportBuilder.Section(b, "compare.work");
-            b.Append("<ul>");
-            foreach (var w in item.Work) b.Append($"<li>{E(w.Text)} <span class=\"muted\">{E(Format.DateTime(w.Time))}{(w.ByBench ? "" : " · " + E(Loc.T("compare.noticed")))}</span></li>");
-            b.Append("</ul>");
-        }
 
         if (stress is not null) ReportBuilder.Endurance(b, stress);
         // Only a workshop hands something over; for oneself there is nobody to sign.

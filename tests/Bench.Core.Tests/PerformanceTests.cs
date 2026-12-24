@@ -119,6 +119,8 @@ public class PerformanceTests
         Assert.Contains("+8 GB", html);
         Assert.Contains("Title of disk", html);
         Assert.Contains("File cleanup", html);
+        // The customer first wants to know what was done.
+        Assert.True(html.IndexOf("File cleanup", StringComparison.Ordinal) < html.IndexOf("Title of disk", StringComparison.Ordinal));
         Assert.DoesNotContain("WORKPC", html);
         Assert.Contains("WORKPC", ComparisonReport.ToHtml(item, system, ServiceProfile.Empty, null, "1.0", hideIdentity: false));
         Assert.Throws<ArgumentException>(() => ComparisonReport.ToHtml(item with { After = null }, system, ServiceProfile.Empty, null, "1.0", true));

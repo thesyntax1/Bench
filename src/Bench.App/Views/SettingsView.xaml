@@ -85,8 +85,8 @@
         <Image Source="{Binding Logo}" MaxWidth="240" MaxHeight="80" StretchDirection="DownOnly" />
       </Border>
       <StackPanel Orientation="Horizontal">
-        <Button Content="{i:T settings.business.logo.choose}" Command="{Binding ChooseLogo}" />
-        <Button Content="{i:T settings.business.logo.remove}" Command="{Binding RemoveLogo}" Margin="8,0,0,0" Visibility="{Binding Logo, Converter={StaticResource VisibleWhen}}" />
+        <Button Content="{i:T settings.business.logo.choose}" Command="{Binding ChooseLogo}" AutomationProperties.AutomationId="ChooseLogo" />
+        <Button Content="{i:T settings.business.logo.remove}" Command="{Binding RemoveLogo}" AutomationProperties.AutomationId="RemoveLogo" Margin="8,0,0,0" Visibility="{Binding Logo, Converter={StaticResource VisibleWhen}}" />
       </StackPanel>
       <TextBlock Text="{Binding VersionText}" Style="{StaticResource MutedText}" Margin="0,30,0,0" />
     </StackPanel>

@@ -770,6 +770,7 @@
   "compare.report": "Report",
   "compare.report.why": "A service report with the state before and after, the work done and, if made, the endurance test.",
   "compare.report.title": "Before and after report",
+  "compare.report.service": "Service report",
   "compare.pc": "PC",
   "compare.preparedby": "Prepared by",
   "compare.note": "Note",
