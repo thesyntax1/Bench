@@ -18,11 +18,28 @@ public sealed class PerformanceViewModel : PageViewModel
 
     public PerformanceViewModel(AppServices services, IShell shell) : base(services, shell)
     {
+        Stress = new StressViewModel(services, shell);
         Run = Command(RunAsync);
         Stop = new RelayCommand(() => _cancel?.Cancel());
         Delete = Command<RunRow>(DeleteAsync);
     }
 
+    public StressViewModel Stress { get; }
+
+    /// <summary>"speed" or "stress".</summary>
+    public string Tab
+    {
+        get;
+        set
+        {
+            if (!Set(ref field, value)) return;
+            Raise(nameof(ShowsSpeed));
+            Raise(nameof(ShowsStress));
+        }
+    } = "speed";
+
+    public bool ShowsSpeed => Tab == "speed";
+    public bool ShowsStress => Tab == "stress";
     public AsyncCommand Run { get; }
     public ICommand Stop { get; }
     public ICommand Delete { get; }
@@ -44,10 +61,14 @@ public sealed class PerformanceViewModel : PageViewModel
     {
         OnFactsChanged();
         Load(Selected?.Result.Id);
+        Stress.OnShown();
     }
+
+    public override void Detach() => Stress.Detach();
 
     public override void OnFactsChanged()
     {
+        Stress.OnFactsChanged();
         if (Services.Diagnostics.Facts is not { } facts) return;
         var chosen = Drive;
         var own = Path.GetPathRoot(Services.DataFolder)!.TrimEnd('\\');

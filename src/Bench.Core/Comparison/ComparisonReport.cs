@@ -3,29 +3,40 @@ using System.Text;
 using Bench.Core.Localization;
 using Bench.Core.Machine;
 using Bench.Core.Reports;
+using Bench.Core.Stress;
 
 namespace Bench.Core.Comparison;
 
 /// <summary>One page to hand over with the PC: what was wrong, what was done, what changed.</summary>
 public static class ComparisonReport
 {
-    public static string ToHtml(ComparisonCase item, SystemInfo system, string preparedBy, string appVersion, bool hideIdentity)
+    /// <summary>Cannot occur in the text, where every bracket is encoded.</summary>
+    private const string LogoMark = "<!--logo-->";
+
+    /// <param name="stress">Endurance test made in the course of the work.</param>
+    public static string ToHtml(ComparisonCase item, SystemInfo system, ServiceProfile profile, StressResult? stress, string appVersion, bool hideIdentity)
     {
         var after = item.After ?? throw new ArgumentException("The second measurement is missing.", nameof(item));
         var result = Comparer.Compare(item.Before, after);
         var title = item.Title.Length > 0 ? item.Title : Loc.T("compare.report.title");
         var b = new StringBuilder(8 * 1024);
-        b.Append($"<!doctype html><html lang=\"{Loc.Language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{E(title)}</title><style>{ReportBuilder.Css}</style></head><body><main>");
+        b.Append($"<!doctype html><html lang=\"{Loc.Language}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{E(title)}</title><style>{ReportBuilder.Css}{Css}</style></head><body><main>");
+        var business = profile.Business.Trim();
+        if (business.Length > 0 || profile.Logo is not null || profile.Contact.Trim().Length > 0)
+            b.Append($"<div class=\"business\"><div><b>{E(business)}</b><p>{E(profile.Contact.Trim())}</p></div>{(profile.Logo is null ? "" : LogoMark)}</div>");
         b.Append($"<header><h1>{E(title)}</h1><p>{E(Loc.T("compare.period", Format.DateTime(item.Before.Time), Format.DateTime(after.Time)))}</p></header>");
 
-        var facts = new List<KeyValuePair<string, string>>
-        {
+        var facts = new List<KeyValuePair<string, string>>();
+        if (item.Customer.Trim().Length > 0) facts.Add(new(Loc.T("compare.customer"), item.Customer.Trim()));
+        if (item.Reference.Trim().Length > 0) facts.Add(new(Loc.T("compare.reference"), item.Reference.Trim()));
+        facts.AddRange(
+        [
             new(Loc.T("compare.pc"), system.MachineName),
             new("Windows", $"{system.OsName} ({system.OsBuild})"),
             new(Loc.T("health.cpu"), system.CpuName),
             new(Loc.T("health.memory"), Format.Bytes(system.MemoryTotal)),
-        };
-        if (preparedBy.Trim().Length > 0) facts.Add(new(Loc.T("compare.preparedby"), preparedBy.Trim()));
+        ]);
+        if (profile.PreparedBy.Trim().Length > 0) facts.Add(new(Loc.T("compare.preparedby"), profile.PreparedBy.Trim()));
         ReportBuilder.Pairs(b, facts);
         if (item.Note.Trim().Length > 0)
         {
@@ -55,9 +66,21 @@ public static class ComparisonReport
             b.Append("</ul>");
         }
 
+        if (stress is not null) ReportBuilder.Endurance(b, stress);
+        // Only a workshop hands something over; for oneself there is nobody to sign.
+        if (business.Length > 0) b.Append($"<div class=\"sign\"><div>{E(Loc.T("compare.sign.business"))}</div><div>{E(Loc.T("compare.sign.customer"))}</div></div>");
         b.Append($"<footer>{E(Loc.T("compare.footer", appVersion))}</footer></main></body></html>");
-        return ReportBuilder.Redact(b.ToString(), system.MachineName, hideIdentity, WebUtility.HtmlEncode);
+        var html = ReportBuilder.Redact(b.ToString(), system.MachineName, hideIdentity, WebUtility.HtmlEncode);
+        // Added last, because a short PC name could also occur inside the encoded image.
+        return profile.Logo is null ? html : html.Replace(LogoMark, $"<img alt=\"{E(business)}\" src=\"data:image/png;base64,{Convert.ToBase64String(profile.Logo)}\">");
     }
+
+    private const string Css = """
+
+        .business{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:28px}
+        .business b{font-size:17px}.business p{margin:4px 0 0;color:var(--mut);white-space:pre-line}.business img{max-width:240px;max-height:80px}
+        .sign{display:flex;gap:48px;margin-top:72px;break-inside:avoid}.sign div{flex:1;border-top:1px solid var(--fg);padding-top:6px;color:var(--mut)}
+        """;
 
     private static void Findings(StringBuilder b, string key, IReadOnlyList<KnownFinding> findings, string style)
     {

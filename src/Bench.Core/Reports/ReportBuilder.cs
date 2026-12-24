@@ -16,6 +16,7 @@ using Bench.Core.Performance;
 using Bench.Core.Processes;
 using Bench.Core.Security;
 using Bench.Core.Startup;
+using Bench.Core.Stress;
 
 namespace Bench.Core.Reports;
 
@@ -36,6 +37,7 @@ public sealed record ReportData
     public IReadOnlyList<SecurityCheck> Security { get; init; } = [];
     public IReadOnlyList<FreezeRecord> Freezes { get; init; } = [];
     public IReadOnlyList<PerformanceResult> Performances { get; init; } = [];
+    public IReadOnlyList<StressResult> Stresses { get; init; } = [];
     public IReadOnlyList<ActionRecord> Actions { get; init; } = [];
 }
 
@@ -67,6 +69,7 @@ public static class ReportBuilder
         Security = data.Security.Select(c => new { c.Topic, c.Level, c.Status, c.Detail, Accounts = hideIdentity ? null : c.Accounts }),
         Freezes = data.Freezes.Take(50).Select(f => new { f.Time, f.Trigger, f.Seconds, Clues = f.Clues.Select(c => new { c.Cause, c.App, c.Value, c.Seconds, Text = c.Why }) }),
         Performances = data.Performances.Take(50),
+        Stresses = data.Stresses.Take(20).Select(s => new { s.Time, s.PlannedMinutes, Seconds = Math.Round(s.Duration.TotalSeconds), s.End, Verdict = StressAnalyzer.Judge(s), s.Parts, s.MaxTemperature, s.SustainedPercent, s.Events }),
         Actions = data.Actions.Select(a => new { a.Created, a.Kind, Title = a.Describe(), a.State, a.Bytes }),
     }, JsonOptions), data.System.MachineName, hideIdentity, JavaScriptEncoder.UnsafeRelaxedJsonEscaping.Encode);
 
@@ -160,6 +163,8 @@ public static class ReportBuilder
                 PerformanceAnalyzer.Compare(speed, d.Performances).Select(m => new[] { m.Name, m.Text, m.BaselineText }));
         }
 
+        if (d.Stresses.Where(s => s.End != StressEnd.Running).MaxBy(s => s.Time) is { } stress) Endurance(b, stress);
+
         if (d.Actions.Count > 0)
         {
             Section(b, "report.actions");
@@ -186,6 +191,14 @@ public static class ReportBuilder
 
     // Matches both plain and JSON-escaped separators.
     private static readonly Regex UserFolder = new(@"(\\{1,2}Users\\{1,2})[^\\/<""]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal static void Endurance(StringBuilder b, StressResult stress)
+    {
+        Section(b, "stress.title");
+        b.Append($"<p class=\"{StressAnalyzer.Judge(stress) switch { StressVerdict.Passed => "good", StressVerdict.Failed => "bad", _ => "" }}\">{E(StressAnalyzer.Headline(stress))}</p><p class=\"muted\">{E(Format.DateTime(stress.Time))}</p>");
+        foreach (var issue in StressAnalyzer.Issues(stress)) b.Append($"<p><b>{E(issue.Title)}</b> {E(issue.Why)} {E(issue.Suggestion)}</p>");
+        Pairs(b, stress.Parts.Select(p => new KeyValuePair<string, string>(StressAnalyzer.Name(p), StressAnalyzer.Describe(p))));
+    }
 
     internal static string E(string text) => WebUtility.HtmlEncode(text);
 
@@ -227,6 +240,6 @@ public static class ReportBuilder
         th,td{padding:7px 12px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
         .good{color:#2c7a4b;font-weight:600}.bad{color:#c5483d;font-weight:600}ul{padding-left:20px;margin:6px 0}
         footer{margin-top:40px;border-top:1px solid var(--line);padding-top:14px}
-        @media print{main{padding:0}}
+        @media print{:root{color-scheme:light;--fg:#111;--mut:#555;--line:#ccc;--bg:#fff}main{padding:0;max-width:none}article,tr,li{break-inside:avoid}h2{break-after:avoid}}
         """;
 }

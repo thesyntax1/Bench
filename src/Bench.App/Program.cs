@@ -55,13 +55,13 @@ public static class Program
         }
     }
 
-    /// <summary><c>--report &lt;file.html|file.json&gt; [--with-names]</c>, for scripts and remote support. Runs beside an open window.</summary>
+    /// <summary><c>--report &lt;file.html|file.pdf|file.json&gt; [--with-names]</c>, for scripts and remote support. Runs beside an open window.</summary>
     private static int SaveReport(string[] args)
     {
         var file = args.Length is 2 || (args.Length is 3 && args[2] == NamesSwitch) ? args[1] : "";
-        if (Path.GetExtension(file).ToLowerInvariant() is not (".html" or ".json"))
+        if (Path.GetExtension(file).ToLowerInvariant() is not (".html" or ".pdf" or ".json"))
         {
-            Console.Error.WriteLine($"Bench.exe {ReportSwitch} <file.html|file.json> [{NamesSwitch}]");
+            Console.Error.WriteLine($"Bench.exe {ReportSwitch} <file.html|file.pdf|file.json> [{NamesSwitch}]");
             return 2;
         }
 

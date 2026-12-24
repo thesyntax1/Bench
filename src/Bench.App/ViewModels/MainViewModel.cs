@@ -104,6 +104,13 @@ public sealed class MainViewModel : ObservableObject, IShell
             return;
         }
 
+        if (target is FindingTarget.Performance or FindingTarget.Stress)
+        {
+            Selected = Items.First(i => i.Id == "performance");
+            ((PerformanceViewModel)Selected.Page).Tab = target == FindingTarget.Stress ? "stress" : "speed";
+            return;
+        }
+
         if (target == FindingTarget.Drivers)
         {
             Selected = Items.First(i => i.Id == "updates");

@@ -11,6 +11,7 @@
       <TextBlock Text="{i:T report.hide.why}" Style="{StaticResource MutedText}" Margin="28,4,0,0" MaxWidth="640" HorizontalAlignment="Left" />
       <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
         <Button Content="{i:T report.html}" Command="{Binding SaveHtml}" Style="{StaticResource PrimaryButton}" />
+        <Button Content="{i:T report.pdf}" Command="{Binding SavePdf}" Margin="8,0,0,0" />
         <Button Content="{i:T report.json}" Command="{Binding SaveJson}" Margin="8,0,0,0" />
       </StackPanel>
       <TextBlock Text="{Binding LastFile}" Style="{StaticResource MutedText}" Margin="0,14,0,0" Visibility="{Binding LastFile, Converter={StaticResource VisibleWhen}}" />

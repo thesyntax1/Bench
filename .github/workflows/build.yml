@@ -40,7 +40,128 @@ jobs:
         env:
           # The repair trial is slow, so it runs for releases and when the commit message asks for it.
           REPAIR: ${{ startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[repair]') }}
-        run: ./tools/smoke.ps1 -Repair:($env:REPAIR -eq 'true')
+          STRESS: ${{ startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[stress]') }}
+        run: ./tools/smoke.ps1 -Repair:($env:REPAIR -eq 'true') -Stress:($env:STRESS -eq 'true')
+      - name: Temporary look stress-start
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/stress-start.png")
+          $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          for ($scale = 1.0; $scale -gt 0.4; $scale -= 0.1) {
+              $small = [Drawing.Bitmap]::new($image, [int]($image.Width * $scale), [int]($image.Height * $scale))
+              foreach ($quality in 70, 50, 35) {
+                  $memory = [IO.MemoryStream]::new()
+                  $options = [Drawing.Imaging.EncoderParameters]::new(1)
+                  $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]$quality)
+                  $small.Save($memory, $codec, $options)
+                  if ($memory.Length -lt 29900) { break }
+              }
+              if ($memory.Length -lt 29900) { break }
+          }
+          $text = [Convert]::ToBase64String($memory.ToArray())
+          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG stress-start $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
+      - name: Temporary look stress-running
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/stress-running.png")
+          $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          for ($scale = 1.0; $scale -gt 0.4; $scale -= 0.1) {
+              $small = [Drawing.Bitmap]::new($image, [int]($image.Width * $scale), [int]($image.Height * $scale))
+              foreach ($quality in 70, 50, 35) {
+                  $memory = [IO.MemoryStream]::new()
+                  $options = [Drawing.Imaging.EncoderParameters]::new(1)
+                  $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]$quality)
+                  $small.Save($memory, $codec, $options)
+                  if ($memory.Length -lt 29900) { break }
+              }
+              if ($memory.Length -lt 29900) { break }
+          }
+          $text = [Convert]::ToBase64String($memory.ToArray())
+          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG stress-running $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
+      - name: Temporary look stress-done
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/stress-done.png")
+          $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          for ($scale = 1.0; $scale -gt 0.4; $scale -= 0.1) {
+              $small = [Drawing.Bitmap]::new($image, [int]($image.Width * $scale), [int]($image.Height * $scale))
+              foreach ($quality in 70, 50, 35) {
+                  $memory = [IO.MemoryStream]::new()
+                  $options = [Drawing.Imaging.EncoderParameters]::new(1)
+                  $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]$quality)
+                  $small.Save($memory, $codec, $options)
+                  if ($memory.Length -lt 29900) { break }
+              }
+              if ($memory.Length -lt 29900) { break }
+          }
+          $text = [Convert]::ToBase64String($memory.ToArray())
+          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG stress-done $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
+      - name: Temporary look settings-business
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/settings-business.png")
+          $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          for ($scale = 1.0; $scale -gt 0.4; $scale -= 0.1) {
+              $small = [Drawing.Bitmap]::new($image, [int]($image.Width * $scale), [int]($image.Height * $scale))
+              foreach ($quality in 70, 50, 35) {
+                  $memory = [IO.MemoryStream]::new()
+                  $options = [Drawing.Imaging.EncoderParameters]::new(1)
+                  $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]$quality)
+                  $small.Save($memory, $codec, $options)
+                  if ($memory.Length -lt 29900) { break }
+              }
+              if ($memory.Length -lt 29900) { break }
+          }
+          $text = [Convert]::ToBase64String($memory.ToArray())
+          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG settings-business $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
+      - name: Temporary look service-report
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/service-report.png")
+          $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          for ($scale = 1.0; $scale -gt 0.4; $scale -= 0.1) {
+              $small = [Drawing.Bitmap]::new($image, [int]($image.Width * $scale), [int]($image.Height * $scale))
+              foreach ($quality in 70, 50, 35) {
+                  $memory = [IO.MemoryStream]::new()
+                  $options = [Drawing.Imaging.EncoderParameters]::new(1)
+                  $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]$quality)
+                  $small.Save($memory, $codec, $options)
+                  if ($memory.Length -lt 29900) { break }
+              }
+              if ($memory.Length -lt 29900) { break }
+          }
+          $text = [Convert]::ToBase64String($memory.ToArray())
+          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG service-report $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
+      - name: Temporary look overview-review
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/overview-review.png")
+          $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          for ($scale = 1.0; $scale -gt 0.4; $scale -= 0.1) {
+              $small = [Drawing.Bitmap]::new($image, [int]($image.Width * $scale), [int]($image.Height * $scale))
+              foreach ($quality in 70, 50, 35) {
+                  $memory = [IO.MemoryStream]::new()
+                  $options = [Drawing.Imaging.EncoderParameters]::new(1)
+                  $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]$quality)
+                  $small.Save($memory, $codec, $options)
+                  if ($memory.Length -lt 29900) { break }
+              }
+              if ($memory.Length -lt 29900) { break }
+          }
+          $text = [Convert]::ToBase64String($memory.ToArray())
+          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG overview-review $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -63,6 +63,7 @@ public partial class App : Application
         _showRegistration = ThreadPool.RegisterWaitForSingleObject(_show, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, Timeout.Infinite, false);
         services.Repairs.Finished += (message, good) => OnJobFinished("nav.repair", message, good);
         services.Updates.Finished += (message, good) => OnJobFinished("nav.updates", message, good);
+        services.Stress.Finished += (message, good) => OnJobFinished("stress.title", message, good);
         services.Monitor.Start();
         _ = Task.Run(() => PurgeExpired(services));
         _ = WatchAsync(services);
@@ -83,26 +84,34 @@ public partial class App : Application
         }
     }
 
-    /// <summary>With the window open only changes are recorded; in the notification area new problems are announced.</summary>
+    /// <summary>
+    /// With the window open only changes are recorded; in the notification area new problems are announced. Once a
+    /// week there is a summary in both cases.
+    /// </summary>
     private async Task WatchAsync(AppServices services)
     {
         // Right after sign-in the PC is busy and its readings say little.
-        var wait = _startHidden ? TimeSpan.FromMinutes(5) : WatchInterval;
+        var wait = TimeSpan.FromMinutes(_startHidden ? 5 : 2);
         while (true)
         {
             await Task.Delay(wait);
             wait = WatchInterval;
-            if (_tray is null)
-            {
-                await Task.Run(services.Diagnostics.CheckForChanges);
-                continue;
-            }
-
             try
             {
+                // Readings under the load of a test or a repair would say nothing about the week.
+                var review = services.IsBusy ? null : await services.Reviews.CheckAsync();
+                if (_tray is null)
+                {
+                    await Task.Run(services.Diagnostics.CheckForChanges);
+                    continue;
+                }
+
                 await services.Diagnostics.RefreshAsync();
                 var news = services.Alerts.Update(services.Diagnostics.Evaluate(), DateTimeOffset.Now);
-                if (news.Count > 0 && services.Settings.Notify)
+                // The summary names the new problems too, and a second notification would push it aside.
+                if (review is not null)
+                    _tray?.Notify($"{Loc.T("review.title")}: {review.Headline}", string.Join(Environment.NewLine, review.Lines.Take(4).Select(l => l.Text)), review.HasNews);
+                else if (news.Count > 0 && services.Settings.Notify)
                     _tray?.Notify(Loc.T("alert.title"), string.Join(Environment.NewLine, news.Take(3).Select(f => f.Title)), warning: true);
             }
             catch (Exception ex)
@@ -133,6 +142,8 @@ public partial class App : Application
     {
         (_window?.DataContext as MainViewModel)?.Detach();
         _window = null;
+        // Nobody wants a PC at full load after closing the program that causes it.
+        _services?.Stress.Stop();
         // A repair or update that is under way still has to be recorded and reported.
         var busy = _services is { IsBusy: true };
         if (!busy && _services is not { Settings.KeepRunning: true })
@@ -144,7 +155,7 @@ public partial class App : Application
         // Whatever the window has just shown is no news.
         _services!.Alerts.Update(_services.Diagnostics.Evaluate(), DateTimeOffset.Now);
         GoToTray();
-        if (busy) _tray!.Notify(Loc.T(_services.Updates.IsRunning ? "nav.updates" : "nav.repair"), Loc.T("alert.repairing"), warning: false);
+        if (_services.Repairs.IsRunning || _services.Updates.IsRunning) _tray!.Notify(Loc.T(_services.Updates.IsRunning ? "nav.updates" : "nav.repair"), Loc.T("alert.repairing"), warning: false);
     }
 
     private async void OnJobFinished(string title, string? message, bool good)
@@ -155,7 +166,7 @@ public partial class App : Application
         if (_services!.Settings.KeepRunning) return;
 
         // The notification disappears together with the icon, so leave time to read and click it.
-        await Task.Delay(TimeSpan.FromMinutes(1));
+        if (message is not null) await Task.Delay(TimeSpan.FromMinutes(1));
         if (_window is null && !_services.IsBusy) Shutdown();
     }
 

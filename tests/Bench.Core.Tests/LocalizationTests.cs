@@ -53,6 +53,13 @@ public class LocalizationTests
         Check<Performance.PerformanceMetric>("perf.metric.");
         Check<Performance.PerformanceMetric>("perf.hint.");
         Check<Performance.PerformanceStage>("perf.stage.");
+        Check<Stress.StressPart>("stress.part.");
+        Check<Stress.StressPart>("stress.checked.");
+        Check<Stress.StressVerdict>("stress.verdict.");
+        Check<Stress.StressIssueKind>("stress.issue.");
+        Check<Stress.StressIssueKind>("stress.why.");
+        Check<Stress.StressIssueKind>("stress.do.");
+        Assert.All(Enum.GetValues<Stress.StressSkip>().Where(s => s != Stress.StressSkip.None), s => Assert.True(Loc.Has("stress.skip." + s), s.ToString()));
 
         static void Check<T>(string prefix) where T : struct, Enum => Assert.All(Enum.GetNames<T>(), n => Assert.True(Loc.Has(prefix + n), prefix + n));
     }

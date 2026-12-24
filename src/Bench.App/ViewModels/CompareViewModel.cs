@@ -6,6 +6,8 @@ using Bench.Core.Actions;
 using Bench.Core.Comparison;
 using Bench.Core.Localization;
 using Bench.Core.Performance;
+using Bench.Core.Stress;
+using Bench.Platform;
 using Microsoft.Win32;
 
 namespace Bench.App.ViewModels;
@@ -66,13 +68,23 @@ public sealed class CompareViewModel : PageViewModel
         set => Set(ref field, value);
     } = "";
 
+    public string Customer { get; set => Set(ref field, value); } = "";
+    public string Reference { get; set => Set(ref field, value); } = "";
+
+    /// <summary>Points to the settings until the workshop has given its name.</summary>
+    public bool HasBusiness => Services.Settings.Business.Length > 0;
+
     public string PreparedBy
     {
         get => Services.Settings.PreparedBy;
         set => Services.Settings.PreparedBy = value ?? "";
     }
 
-    public override void OnShown() => Load(Selected?.Case.Id);
+    public override void OnShown()
+    {
+        Raise(nameof(HasBusiness));
+        Load(Selected?.Case.Id);
+    }
 
     private Task StartAsync() => MeasureAsync(async (folder, progress, cancel) =>
     {
@@ -116,12 +128,21 @@ public sealed class CompareViewModel : PageViewModel
 
     private async Task SaveReportAsync()
     {
-        var item = Selected!.Case with { Note = Note.Trim() };
-        var dialog = new SaveFileDialog { FileName = $"Bench-{item.After!.Time.ToLocalTime():yyyy-MM-dd}.html", DefaultExt = "html", Filter = "HTML (*.html)|*.html" };
+        var item = Selected!.Case with { Note = Note.Trim(), Customer = Customer.Trim(), Reference = Reference.Trim() };
+        const string pdf = "PDF (*.pdf)|*.pdf", html = "HTML (*.html)|*.html";
+        var dialog = new SaveFileDialog
+        {
+            FileName = $"Bench-{item.After!.Time.ToLocalTime():yyyy-MM-dd}",
+            AddExtension = true,
+            DefaultExt = PdfPrinter.IsAvailable ? "pdf" : "html",
+            Filter = PdfPrinter.IsAvailable ? $"{pdf}|{html}" : html,
+        };
         if (dialog.ShowDialog() != true) return;
         if (Services.Diagnostics.Facts is null) await Services.Diagnostics.RefreshAsync();
         Services.Comparisons.Save(item);
-        await File.WriteAllTextAsync(dialog.FileName, ComparisonReport.ToHtml(item, Services.Diagnostics.Facts!.System, PreparedBy, AppServices.Version, hideIdentity: !ShowName));
+        // A test made on the day after still belongs to the work.
+        var stress = StressAnalyzer.Current(Services.Stress.Read().Where(r => r.Time >= item.Before.Time && r.Time <= item.After.Time.AddDays(1)).ToList());
+        await ReportService.WriteAsync(dialog.FileName, ComparisonReport.ToHtml(item, Services.Diagnostics.Facts!.System, Services.Settings.Profile, stress, AppServices.Version, hideIdentity: !ShowName));
         Load(item.Id);
         Shell.Notify(Loc.T("notice.report", Path.GetFileName(dialog.FileName)));
         AppServices.Open(dialog.FileName);
@@ -150,7 +171,7 @@ public sealed class CompareViewModel : PageViewModel
             .. result.Remaining.Select(f => new CompareFindingRow(Loc.T("compare.tag.remaining"), f.Title, ComparisonVerdict.Neutral)),
         ];
         Work = item.Work.Select(w => new WorkRow(w.Text, Format.DateTime(w.Time) + (w.ByBench ? "" : " · " + Loc.T("compare.noticed")))).ToList();
-        Note = item.Note;
+        (Note, Customer, Reference) = (item.Note, item.Customer, item.Reference);
         Summary = result.Better + result.Worse + result.Gone.Count + result.New.Count == 0
             ? Loc.T("compare.summary.same")
             : Loc.T("compare.summary", result.Better + result.Gone.Count, result.Worse + result.New.Count);

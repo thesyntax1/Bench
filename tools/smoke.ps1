@@ -7,8 +7,10 @@
 .PARAMETER Repair
   Also damages a Windows file on purpose and lets Bench find and repair it. Takes about 20 minutes. Never use
   this on a PC that matters.
+.PARAMETER Stress
+  Lets the endurance test run for its shortest time, five minutes, instead of stopping it.
 #>
-param([int]$MeasureSeconds = 60, [switch]$Repair)
+param([int]$MeasureSeconds = 60, [switch]$Repair, [switch]$Stress)
 
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
@@ -136,6 +138,18 @@ function Show-Page([string]$Id) {
 function Select-Part([string]$Id) {
     (Find-ById $Id).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Start-Sleep -Seconds 1
+}
+
+function Select-Item([string]$Id, [int]$Index) {
+    $box = Find-ById $Id
+    $box.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Start-Sleep -Milliseconds 500
+    (Find-All $box ([Windows.Automation.ControlType]::ListItem))[$Index].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $box.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+}
+
+function Set-Text($Box, [string]$Text) {
+    $Box.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
 }
 
 function Wait-For([string]$What, [int]$Seconds, [scriptblock]$Condition) {
@@ -367,11 +381,60 @@ Show-Page 'compare'
 Invoke-Button (Find-ById 'CompareStart')
 Wait-For 'The first measurement' 240 { Find-ById 'CompareFinish' }
 Save-Screen 'compare-open'
+
+# The shortest test. It runs to its end for releases; otherwise stopping it is tried.
+Show-Page 'performance'
+Select-Part 'TestStress'
+Select-Item 'StressDuration' 0
+Save-Screen 'stress-start'
+Invoke-Button (Find-ById 'StressStart')
+Start-Sleep -Seconds 2
+Save-Screen 'stress-confirm'
+Invoke-Button (Find-ById 'Confirm')
+Start-Sleep -Seconds 45
+Save-Screen 'stress-running'
+Write-Result 'Endurance test running' (Get-Texts 30)
+if (-not $Stress) { Invoke-Button (Find-ById 'StressStop') }
+Wait-For 'The end of the endurance test' 330 { (Find-ById 'StressHeadline') -and (Find-ById 'StressStart') }
+Start-Sleep -Seconds 2
+Save-Screen 'stress-done'
+$texts = Get-Texts 50
+Write-Result 'Endurance test' $texts
+if ($texts -match 'Signs of a fault' -or $texts -notmatch $(if ($Stress) { '\(5 min of full load' } else { 'You stopped the test' })) { throw 'The endurance test gave the wrong result' }
+if (Get-ChildItem "$env:LOCALAPPDATA\Bench\bench-test-*") { throw 'The endurance test left its file behind' }
+
+Show-Page 'settings'
+(Find-ById 'Business').SetFocus()
+Set-Text (Find-ById 'Business') 'Example PC Service'
+Set-Text (Find-ById 'BusinessContact') "12 Station Road`n+44 20 7946 0000"
+Start-Sleep -Seconds 1
+Save-Screen 'settings-business'
+
+Show-Page 'compare'
 Invoke-Button (Find-ById 'CompareFinish')
 Wait-For 'The second measurement' 240 { Find-ById 'CompareSummary' }
 Save-Screen 'compare-done'
 Write-Result 'Comparison' (Get-Texts 90)
 if ((Get-Texts 90) -match 'Bench\.exe') { throw 'Bench took its own speed test for a problem' }
+
+# The service report, saved through the file dialog of Windows and printed by Edge.
+$paper = Join-Path $env:TEMP 'bench-service.pdf'
+New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Force | New-ItemProperty -Name HideFirstRunExperience -Value 1 -PropertyType DWord -Force | Out-Null
+Set-Text (Find-ById 'Customer') 'Jane Example'
+Set-Text (Find-ById 'Reference') '2026-017'
+Invoke-Button (Find-ById 'CompareSave')
+$condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
+Wait-For 'The file dialog' 30 { $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition) }
+Start-Sleep -Seconds 2
+$dialog = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
+Set-Text (Find-All $dialog ([Windows.Automation.ControlType]::Edit) | Where-Object { $_.Current.AutomationId -eq '1001' } | Select-Object -First 1) $paper
+Save-Screen 'service-dialog'
+Invoke-Button (Find-All $dialog ([Windows.Automation.ControlType]::Button) | Where-Object { $_.Current.AutomationId -eq '1' } | Select-Object -First 1)
+Wait-For 'The service report' 90 { Test-Path $paper }
+Start-Sleep -Seconds 12
+Save-Screen 'service-report'
+Write-Result 'Service report' "$([math]::Round((Get-Item $paper).Length / 1KB)) KB PDF"
+Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force
 
 if ($Repair) {
     Show-Page 'repair'
@@ -394,6 +457,15 @@ if ($Repair) {
 }
 
 Show-Page 'overview'
+if (-not (Find-ById 'ReviewHeadline')) { throw 'The first weekly review is missing' }
+$scroll = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::IsScrollPatternAvailableProperty, $true)
+foreach ($area in $window.FindAll([Windows.Automation.TreeScope]::Descendants, $scroll)) {
+    $pattern = $area.GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern)
+    if ($pattern.Current.VerticallyScrollable) { $pattern.SetScrollPercent(-1, 100) }
+}
+Start-Sleep -Seconds 1
+Save-Screen 'overview-review'
+Write-Result 'Weekly review' (Find-ById 'ReviewHeadline').Current.Name
 Write-Result 'Cost with the window open' (& "$PSScriptRoot\measure.ps1" -Seconds $MeasureSeconds | Format-List | Out-String)
 
 $bench.Refresh()
@@ -403,16 +475,16 @@ if (-not $bench.WaitForExit(15000)) { throw 'Bench did not close with its window
 if ($bench.ExitCode -ne 0) { throw "Bench ended with exit code $($bench.ExitCode)" }
 
 # The command line writes the same report without a window.
-foreach ($type in 'html', 'json') {
+foreach ($type in 'html', 'pdf', 'json') {
     $report = Join-Path $env:TEMP "bench-report.$type"
     $exit = (Start-Process "$folder\Bench.exe" '--report', "`"$report`"" -Wait -PassThru).ExitCode
     if ($exit -ne 0 -or (Get-Item $report).Length -lt 2000) { throw "The $type report failed with exit code $exit" }
-    if ((Get-Content $report -Raw).Contains($env:COMPUTERNAME)) { throw "The $type report contains the name of the PC" }
+    if ($type -ne 'pdf' -and (Get-Content $report -Raw).Contains($env:COMPUTERNAME)) { throw "The $type report contains the name of the PC" }
 }
 
 $exit = (Start-Process "$folder\Bench.exe" '--report', 'report.exe' -Wait -PassThru).ExitCode
 if ($exit -ne 2) { throw "A wrong file type ended with exit code $exit" }
-Write-Result 'Command line' "HTML and JSON report written, $([math]::Round((Get-Item $report).Length / 1KB)) KB JSON"
+Write-Result 'Command line' "HTML, PDF and JSON report written, $([math]::Round((Get-Item $report).Length / 1KB)) KB JSON"
 
 if (Test-Path $log) { throw "Bench logged errors: $(Get-Content $log -Raw)" }
 

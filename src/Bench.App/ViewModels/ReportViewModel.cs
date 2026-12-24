@@ -11,10 +11,12 @@ public sealed class ReportViewModel : PageViewModel
     public ReportViewModel(AppServices services, IShell shell) : base(services, shell)
     {
         SaveHtml = Command(() => SaveAsync("html"));
+        SavePdf = Command(() => SaveAsync("pdf"));
         SaveJson = Command(() => SaveAsync("json"));
     }
 
     public AsyncCommand SaveHtml { get; }
+    public AsyncCommand SavePdf { get; }
     public AsyncCommand SaveJson { get; }
 
     /// <summary>On by default: reports are usually made to be sent to somebody else.</summary>
@@ -33,9 +35,9 @@ public sealed class ReportViewModel : PageViewModel
         if (dialog.ShowDialog() != true) return;
         if (Services.Diagnostics.Facts is null) await Services.Diagnostics.RefreshAsync();
         var text = await Task.Run(() => ReportService.Build(Services, format == "json", HideIdentity));
-        await File.WriteAllTextAsync(dialog.FileName, text);
+        await ReportService.WriteAsync(dialog.FileName, text);
         LastFile = dialog.FileName;
         Shell.Notify(Loc.T("notice.report", Path.GetFileName(dialog.FileName)));
-        if (format == "html") AppServices.Open(dialog.FileName);
+        if (format != "json") AppServices.Open(dialog.FileName);
     }
 }

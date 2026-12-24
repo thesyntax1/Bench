@@ -1,3 +1,4 @@
+using Bench.Core.Comparison;
 using Bench.Core.Data;
 using Microsoft.Win32;
 
@@ -43,6 +44,35 @@ public sealed class AppSettings(SettingsStore store)
         get => store.Get("watchFreezes") != "0";
         set => store.Set("watchFreezes", value ? "1" : "0");
     }
+
+    /// <summary>Take stock once a week and say what has changed.</summary>
+    public bool WeeklyReview
+    {
+        get => store.Get("weekly") != "0";
+        set => store.Set("weekly", value ? "1" : "0");
+    }
+
+    /// <summary>Head of the service report.</summary>
+    public string Business
+    {
+        get => store.Get("business") ?? "";
+        set => store.Set("business", value);
+    }
+
+    public string BusinessContact
+    {
+        get => store.Get("businessContact") ?? "";
+        set => store.Set("businessContact", value);
+    }
+
+    /// <summary>Small PNG image.</summary>
+    public byte[]? Logo
+    {
+        get => store.Get("logo") is { Length: > 0 } text ? Convert.FromBase64String(text) : null;
+        set => store.Set("logo", value is null ? "" : Convert.ToBase64String(value));
+    }
+
+    public ServiceProfile Profile => new(Business, BusinessContact, PreparedBy, Logo);
 
     /// <summary>Printed on comparison reports, so a technician types it only once.</summary>
     public string PreparedBy

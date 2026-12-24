@@ -10,7 +10,7 @@ Arayüz Türkçe ve İngilizcedir.
 | --- | --- |
 | Genel bakış | İşlemci, bellek, disk, çalışma süresi ve kanıtlarıyla birlikte bulgular |
 | Sistem durumu | Canlı ve geçmiş kullanım grafiği, disk sağlığı, pil, donanım veriyorsa sıcaklık |
-| Performans | İşlemci, bellek ve disk hızını ölçer, bilgisayarı kendi ilk sonuçlarıyla karşılaştırır |
+| Performans | İşlemci, bellek ve disk hızını ölçer, bilgisayarı kendi ilk sonuçlarıyla karşılaştırır. Dayanıklılık testi işlemciyi, belleği, diski ve ekran kartını tam yükte denetler |
 | Depolama | Alan haritası, klasör klasör gezinme, en büyük dosyalar |
 | Başlangıç | Windows ile açılan programlar, ölçülen etkileri, açma ve kapatma |
 | Uygulamalar | Hangi uygulama ne kadar kaynak kullanıyor ve neden |
@@ -20,9 +20,9 @@ Arayüz Türkçe ve İngilizcedir.
 | Ağ testi | Bağdaştırıcı, modem, DNS, internet ve gecikme; ilk kopan halkayı söyler |
 | Onarım | Bozuk Windows sistem dosyalarını ve disk hatalarını bulur, onayınla onarır |
 | Güncellemeler | Programları `winget` ile günceller, sorun çıkaran sürücüyü önceki sürümüne döndürür, Windows güncellemelerinin neden yüklenmediğini açıklar ve sıfırlar |
-| Önce ve sonra | Bir işten önceki ve sonraki durumu karşılaştırır, tek sayfalık rapor hazırlar |
+| Önce ve sonra | Bir işten önceki ve sonraki durumu karşılaştırır; firma adı, logo ve müşteri bilgisiyle servis raporu hazırlar (PDF veya HTML) |
 | Temizlik ve geri alma | Eski geçici dosyalar, işlem geçmişi ve geri alma |
-| Rapor | HTML veya JSON; bilgisayar ve kullanıcı adı istenirse gizlenir |
+| Rapor | PDF, HTML veya JSON; bilgisayar ve kullanıcı adı istenirse gizlenir |
 
 Pencere kapalıyken arka planda çalışabilir ve yeni bir sorun çıktığında bir kez bildirir.
 
@@ -35,7 +35,7 @@ $p = Start-Process "$env:ProgramFiles\Bench\Bench.exe" '--report', 'C:\rapor.jso
 $p.ExitCode
 ```
 
-Dosya uzantısı `.html` veya `.json` olur. Bilgisayar ve kullanıcı adı gizlenir; gizlenmesin istenirse sona `--with-names` eklenir. Çıkış kodu: 0 başarılı, 1 hata, 2 yanlış parametre.
+Dosya uzantısı `.html`, `.pdf` veya `.json` olur. Bilgisayar ve kullanıcı adı gizlenir; gizlenmesin istenirse sona `--with-names` eklenir. Çıkış kodu: 0 başarılı, 1 hata, 2 yanlış parametre.
 
 ## İlkeler
 

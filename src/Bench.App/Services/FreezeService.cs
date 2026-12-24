@@ -14,6 +14,7 @@ public sealed class FreezeService(IActivityProbe activity, IEventSource events, 
     private FreezeDetector _detector = new();
     private volatile bool _enabled = settings.WatchFreezes;
     private volatile bool _paused;
+    private DateTimeOffset _pauseEnd;
 
     /// <summary>Raised on a background thread.</summary>
     public event Action? Changed;
@@ -36,9 +37,13 @@ public sealed class FreezeService(IActivityProbe activity, IEventSource events, 
         set
         {
             _paused = value;
+            if (!value) _pauseEnd = DateTimeOffset.Now;
             Forget();
         }
     }
+
+    /// <summary>Readings up to here come from the load that Bench itself had made.</summary>
+    public DateTimeOffset LoadedUntil => _paused ? DateTimeOffset.MaxValue : _pauseEnd;
 
     public IReadOnlyList<FreezeRecord> Read() => store.Read();
 

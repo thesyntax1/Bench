@@ -10,6 +10,7 @@ using Bench.Core.Processes;
 using Bench.Core.Repair;
 using Bench.Core.Security;
 using Bench.Core.Startup;
+using Bench.Core.Stress;
 using Bench.Core.Updates;
 
 namespace Bench.App.Services;
@@ -28,6 +29,7 @@ public sealed record MachineFacts(
     IReadOnlyDictionary<string, RepairRecord> Repairs,
     IReadOnlyList<FreezeRecord> Freezes,
     IReadOnlyList<PerformanceResult> Performances,
+    IReadOnlyList<StressResult> Stresses,
     IReadOnlyList<CrashDump> Dumps,
     IReadOnlyList<SecurityCheck> Security,
     WindowsUpdateState WindowsUpdate,
@@ -36,7 +38,7 @@ public sealed record MachineFacts(
 
 public sealed class DiagnosticsService(
     ISystemProbe system, IStartupStore startup, IEventSource events, BootStore boots, ChangeTracker changes, RepairHistory repairs,
-    FreezeService freezes, PerformanceService performances, DumpService dumps, ISecurityProbe security, IWindowsUpdateProbe windowsUpdate, MonitorService monitor)
+    FreezeService freezes, PerformanceService performances, RecordStore<StressResult> stresses, DumpService dumps, ISecurityProbe security, IWindowsUpdateProbe windowsUpdate, MonitorService monitor)
 {
     public static readonly TimeSpan IncidentWindow = TimeSpan.FromDays(30);
     private static readonly TimeSpan FirstReadingLimit = TimeSpan.FromSeconds(5);
@@ -78,7 +80,7 @@ public sealed class DiagnosticsService(
         {
             Now = DateTimeOffset.Now,
             System = facts.System,
-            RecentSamples = monitor.Samples(),
+            RecentSamples = monitor.Samples().Where(s => s.Time > freezes.LoadedUntil).ToList(),
             Volumes = facts.Volumes,
             Hardware = facts.Hardware,
             Startup = StartupItems(),
@@ -89,6 +91,7 @@ public sealed class DiagnosticsService(
             Repairs = facts.Repairs,
             Freezes = facts.Freezes,
             Performances = facts.Performances,
+            Stresses = facts.Stresses,
             Dumps = facts.Dumps,
             Security = facts.Security,
             UpdateIssues = facts.UpdateIssues,
@@ -105,10 +108,11 @@ public sealed class DiagnosticsService(
         var hardware = Try(system.GetHardware, HardwareSnapshot.Unavailable);
         var now = DateTimeOffset.Now;
         var updates = Try(windowsUpdate.Read, new WindowsUpdateState());
-        return new MachineFacts(system.GetSystemInfo(), volumes, hardware,
+        var info = system.GetSystemInfo();
+        return new MachineFacts(info, volumes, hardware,
             Try(startup.Read, []), performance, Try(() => ReadBoots(performance), []), incidents, since,
             Try(ReadChanges, []), Try(() => ReadRepairs(volumes), new Dictionary<string, RepairRecord>()),
-            Try(freezes.Read, []), Try(performances.Read, []), Try(dumps.Read, []),
+            Try(freezes.Read, []), Try(performances.Read, []), Try(() => ReadStresses(info.BootTime, incidents, now), []), Try(dumps.Read, []),
             Try(() => SecurityAudit.Evaluate(security.Read(), hardware.Battery is not null, now), []), updates, WindowsUpdateAudit.Evaluate(updates, now), now);
     }
 
@@ -142,6 +146,16 @@ public sealed class DiagnosticsService(
     private Dictionary<string, RepairRecord> ReadRepairs(IReadOnlyList<VolumeInfo> volumes) =>
         volumes.Select(v => v.Root.TrimEnd('\\')).Prepend("").Distinct()
             .Select(v => (Volume: v, Record: repairs.Read(v))).Where(r => r.Record is not null).ToDictionary(r => r.Volume, r => r.Record!);
+
+    /// <summary>A test that never came to its end is judged by what Windows wrote down when it started again.</summary>
+    private IReadOnlyList<StressResult> ReadStresses(DateTimeOffset bootTime, IReadOnlyList<Incident>? incidents, DateTimeOffset now)
+    {
+        // Without the log a crash could not be told from a restart.
+        if (incidents is not null)
+            foreach (var open in stresses.Read().Where(r => r.End == StressEnd.Running))
+                if (StressAnalyzer.Settle(open, bootTime, incidents, now) is { } settled) stresses.Save(settled);
+        return stresses.Read().Where(r => r.End != StressEnd.Running).ToList();
+    }
 
     private IReadOnlyList<SystemChange> ReadChanges()
     {

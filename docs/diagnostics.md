@@ -22,6 +22,8 @@ Kod: `src/Bench.Core/Diagnostics/DiagnosticEngine.cs`. Bir eşik değişirse bu 
 | Bozuk sistem dosyaları | Son denetim veya onarımdan sonra bozuk dosya kaldı | Dikkat |
 | Sürücüde düzeltilmemiş hata | Son disk denetiminde bulunan hatalar kullanımdayken düzeltilemedi | Kritik |
 | Aynı nedenle donma | 7 günde 3 veya daha çok donma kaydının ana nedeni aynı | Dikkat |
+| Dayanıklılık testi | Son 90 günün geçerli testinde yanlış sonuç, çökme veya donanım hatası | Kritik |
+| Dayanıklılık testi: sıcaklık | Test sıcaklık sınırında durduruldu | Dikkat |
 | Bilgisayar yavaşladı | Son iki güvenilir performans testinin ikisinde de aynı ölçüm, ilk sonuçlardan belirgin düşük | Dikkat |
 | Başlangıç yükü | Yüksek etkili 1 veya 2 program | Bilgi |
 | | Yüksek etkili 3 veya daha çok program | Dikkat |
@@ -122,6 +124,26 @@ Bilgisayar yalnızca kendi eski sonuçlarıyla karşılaştırılır. Başlangı
 
 Bir ölçümün turları arasındaki fark bu sınırdan büyükse, o fark sınır olarak kullanılır. Test bilgisayarı bilerek yorduğu için bu sırada donma kaydı yapılmaz.
 
+## Dayanıklılık testi
+
+Seçilen parçalar aynı anda 5, 15, 30 veya 60 dakika çalıştırılır. Her sonuç beklenenle karşılaştırılır; sağlam bir bilgisayar hiç yanlış hesaplamadığı için **tek bir yanlış sonuç arıza sayılır**.
+
+| Parça | Yapılan |
+| --- | --- |
+| İşlemci | Tüm çekirdeklerde sonucu önceden bilinen tamsayı ve kayan nokta hesapları |
+| Bellek | Boş belleğin %60'ına kadarına (en az 1 GB boş bırakılır) desen yazılır ve geri okunur; her bit hem 0 hem 1 olarak denenir |
+| Disk | 1 GB geçici dosya Windows önbelleği atlanarak okunur. Diski yıpratmamak için dosya yalnızca 10 dakikada bir yeniden yazılır |
+| Ekran kartı | Görüntü belleğinin dörtte birinde (64–512 MB) Direct3D 11 hesapları. Sonucu kart kendisi, her turun bir değerini ayrıca işlemci denetler |
+
+Test şu durumlarda kendiliğinden durur: bir ısı bölgesi 95 °C'ye veya bir disk 75 °C'ye ulaşırsa, bilgisayar pile geçerse. Sıcaklık 10 saniyede bir okunur. Disk sıcaklığı yönetici yetkisi ister; birçok masaüstü bilgisayar işlemci sıcaklığını Windows'a hiç bildirmez. Bu durumda "sıcaklık göstermiyor" yazar ve sınır çalışmaz; işlemci kendi koruma sınırında yavaşlar.
+
+- **Hız kaybı:** İşlemcinin son yarım dakikadaki hızı, başlangıçtakinin %75'inin altındaysa soğutma yetersiz sayılır. İki dakikadan kısa testte bakılmaz. Tek başına bulgu oluşturmaz.
+- **Çökme:** Test başlarken kaydedilir ve 5 saniyede bir yenilenir. Bilgisayar test sırasında kapanırsa kayıt yarım kalır; bir sonraki açılışta Windows günlüğünde o ana ait beklenmedik kapanma veya mavi ekran aranır. Böyle bir kayıt yoksa test yalnızca "tamamlanmadı" sayılır.
+- **Windows günlüğü:** Test sırasında kaydedilen ekran sürücüsü, disk ve donanım hataları da sonuca eklenir.
+- Bir arızayı ancak aynı parçayı en az o kadar uzun deneyen yeni ve hatasız bir test kaldırır.
+
+Hatasız bir test sorunu dışlamaz. Ekran kartı oyun çizerek değil hesaplama yaparak zorlanır ve bir oyundan daha az ısınabilir.
+
 ## Önce ve sonra
 
 İki durum yan yana konur. Aynı sayılan farklar: boş alanda 100 MB, bellekte 5 puan, boştaki işlemci yükünde 10 puan, açılış süresinde %15, performansta yukarıdaki sınırlar. Açılış süresi ancak ilk ölçümden sonra Windows yeniden başlatıldıysa karşılaştırılır. Çalışan program sayısı gösterilir ama yorumlanmaz.
@@ -169,6 +191,14 @@ Liste `winget upgrade` çıktısından okunur. Sürümü bilinmeyen programlar g
 ## Arka plan bildirimi
 
 Pencere kapalıyken ve arka planda çalışma açıkken bulgular saatte bir yenilenir. "Dikkat" ve "Kritik" bulgular bir kez bildirilir. Aynı bulgu ancak önemi artarsa veya en az 7 gün görülmeyip geri gelirse yeniden bildirilir.
+
+## Haftalık özet
+
+Bench haftada bir bilgisayarın durumunu kaydeder ve bir önceki haftayla karşılaştırır: yeni ve ortadan kalkan bulgular (dikkat ve kritik), Windows'un beklenmedik durmaları, uygulama çökmeleri, donmalar, 1 GB'tan büyük boş alan değişimi ve değişen programlar. Program açıkken veya bildirim alanındayken çalışır; kapalıyken geçen hafta bir sonraki açılışta özetlenir. İlk kayıt yalnızca başlangıç noktasıdır.
+
+- Sayılar yalnızca aynı uzunluktaki iki dönem arasında karşılaştırılır.
+- Windows günlüğü bütün dönemi kapsamıyorsa dönem, günlüğün başladığı andan sayılır.
+- "Yaklaşık N haftada dolar" ancak en az bir haftalık ölçümle ve 12 haftanın altındaysa yazılır. Bu bir tahmindir: aynı hızla sürerse.
 
 ## Başlangıç etkisi
 

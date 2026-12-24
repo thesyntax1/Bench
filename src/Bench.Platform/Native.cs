@@ -327,4 +327,20 @@ internal static class Native
     [DllImport("advapi32.dll", EntryPoint = "ChangeServiceConfigW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool ChangeServiceConfig(nint service, uint type, uint start, uint errorControl, string? path, string? group, nint tag, string? dependencies, string? account, string? password, string? displayName);
+
+    public const uint KeepAwake = 0x80000001;
+    public const uint AllowSleep = 0x80000000;
+
+    /// <summary>Applies to the calling thread until it is changed or the thread ends.</summary>
+    [DllImport("kernel32.dll")]
+    public static extern uint SetThreadExecutionState(uint state);
+
+    [DllImport("dxgi.dll")]
+    public static extern int CreateDXGIFactory1(in Guid id, out nint factory);
+
+    [DllImport("d3d11.dll")]
+    public static extern unsafe int D3D11CreateDevice(nint adapter, int type, nint software, uint flags, uint* levels, uint levelCount, uint sdk, out nint device, out uint level, out nint context);
+
+    [DllImport("d3dcompiler_47.dll", CharSet = CharSet.Ansi, BestFitMapping = false)]
+    public static extern unsafe int D3DCompile(byte* source, nuint length, string? name, nint defines, nint include, string entry, string target, uint flags, uint effectFlags, out nint code, out nint messages);
 }

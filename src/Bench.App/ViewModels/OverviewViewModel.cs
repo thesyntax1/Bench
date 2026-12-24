@@ -4,6 +4,7 @@ using Bench.App.Infrastructure;
 using Bench.App.Services;
 using Bench.Core.Diagnostics;
 using Bench.Core.Localization;
+using Bench.Core.Reviews;
 
 namespace Bench.App.ViewModels;
 
@@ -16,6 +17,9 @@ public sealed class FindingViewModel(Finding finding) : ObservableObject
     public bool IsExpanded { get; set => Set(ref field, value); }
 }
 
+/// <param name="Previous">The week before, which it is compared with.</param>
+public sealed record ReviewRow(WeeklyReview Review, WeeklyReview? Previous, string Label) : Row;
+
 public sealed class OverviewViewModel : PageViewModel
 {
     private DateTimeOffset _evaluated;
@@ -24,6 +28,7 @@ public sealed class OverviewViewModel : PageViewModel
     {
         Refresh = Command(services.Diagnostics.RefreshAsync);
         Open = Relay<FindingViewModel>(f => shell.NavigateTo(f.Finding.Target));
+        services.Reviews.Added += LoadReviews;
     }
 
     public AsyncCommand Refresh { get; }
@@ -43,8 +48,30 @@ public sealed class OverviewViewModel : PageViewModel
     public IReadOnlyList<ChartPoint> CpuHistory { get; private set => Set(ref field, value); } = [];
     public IReadOnlyList<ChartPoint> MemoryHistory { get; private set => Set(ref field, value); } = [];
 
+    /// <summary>Newest first.</summary>
+    public IReadOnlyList<ReviewRow> Reviews { get; private set => Set(ref field, value); } = [];
+    public bool HasWeeks => Reviews.Count > 1;
+    public string ReviewHeadline { get; private set => Set(ref field, value); } = "";
+    public string ReviewNote { get; private set => Set(ref field, value); } = "";
+    public IReadOnlyList<ReviewLine> ReviewLines { get; private set => Set(ref field, value); } = [];
+
+    public ReviewRow? Review
+    {
+        get;
+        set
+        {
+            if (!Set(ref field, value) || value is null) return;
+            var summary = ReviewBuilder.Describe(value.Review, value.Previous);
+            (ReviewHeadline, ReviewLines) = (summary.Headline, summary.Lines);
+            ReviewNote = value.Review.IsFirst || value.Previous is null ? Loc.T("review.first.why") : "";
+        }
+    }
+
+    public override void Detach() => Services.Reviews.Added -= LoadReviews;
+
     public override void OnShown()
     {
+        LoadReviews();
         // Facts older than this may no longer be true, e.g. after installing or removing something.
         if (Services.Diagnostics.Facts is not { } facts || DateTimeOffset.Now - facts.Taken > TimeSpan.FromMinutes(10)) Refresh.Execute(null);
         OnTick();
@@ -69,6 +96,16 @@ public sealed class OverviewViewModel : PageViewModel
     }
 
     public override void OnFactsChanged() => Evaluate();
+
+    private void LoadReviews()
+    {
+        var all = Services.Reviews.Read();
+        // The oldest one has nothing before it, so it is only shown while there is no other.
+        Reviews = all.Take(Math.Max(1, all.Count - 1)).Select((r, i) =>
+            new ReviewRow(r, i + 1 < all.Count ? all[i + 1] : null, r.IsFirst ? Format.Date(r.Time) : Loc.T("review.period", Format.Date(r.From), Format.Date(r.Time)))).ToList();
+        Raise(nameof(HasWeeks));
+        Review = Reviews.FirstOrDefault();
+    }
 
     private void Evaluate()
     {

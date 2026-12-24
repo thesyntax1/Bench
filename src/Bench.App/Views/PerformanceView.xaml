@@ -2,78 +2,87 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:i="clr-namespace:Bench.App.Infrastructure"
+             xmlns:v="clr-namespace:Bench.App.Views"
              xmlns:c="clr-namespace:Bench.App.Controls">
   <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
     <StackPanel MaxWidth="1040" Margin="36,30,36,36">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-          <ComboBox Width="170" ItemsSource="{Binding Drives}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding Drive}" AutomationProperties.Name="{i:T perf.drive}" ToolTip="{i:T perf.drive}" />
-          <Button Content="{i:T perf.run}" Command="{Binding Run}" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" AutomationProperties.AutomationId="RunTest" />
-        </StackPanel>
-        <TextBlock Text="{i:T nav.performance}" Style="{StaticResource PageTitle}" />
-      </DockPanel>
-      <TextBlock Text="{i:T perf.intro}" Style="{StaticResource MutedText}" MaxWidth="680" HorizontalAlignment="Left" Margin="0,8,0,0" />
+      <TextBlock Text="{i:T nav.performance}" Style="{StaticResource PageTitle}" />
+      <StackPanel Orientation="Horizontal" Margin="-12,14,0,18">
+        <RadioButton Style="{StaticResource Segment}" GroupName="Test" Content="{i:T perf.tab.speed}" IsChecked="{Binding Tab, Converter={StaticResource IsEqual}, ConverterParameter=speed}" AutomationProperties.AutomationId="TestSpeed" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="Test" Content="{i:T perf.tab.stress}" IsChecked="{Binding Tab, Converter={StaticResource IsEqual}, ConverterParameter=stress}" AutomationProperties.AutomationId="TestStress" />
+      </StackPanel>
 
-      <Border Style="{StaticResource Card}" Margin="0,20,0,0" Visibility="{Binding Run.IsRunning, Converter={StaticResource VisibleWhen}}">
+      <v:StressView DataContext="{Binding Stress}" Visibility="{Binding DataContext.ShowsStress, RelativeSource={RelativeSource AncestorType=StackPanel}, Converter={StaticResource VisibleWhen}}" />
+      <StackPanel Visibility="{Binding ShowsSpeed, Converter={StaticResource VisibleWhen}}">
         <DockPanel>
-          <Button DockPanel.Dock="Right" Content="{i:T common.stop}" Command="{Binding Stop}" />
-          <StackPanel>
-            <TextBlock Text="{Binding Stage}" Style="{StaticResource Body}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Text="{i:T perf.wait}" Style="{StaticResource MutedText}" Margin="0,2,16,0" />
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+            <ComboBox Width="170" ItemsSource="{Binding Drives}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding Drive}" AutomationProperties.Name="{i:T perf.drive}" ToolTip="{i:T perf.drive}" />
+            <Button Content="{i:T perf.run}" Command="{Binding Run}" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" AutomationProperties.AutomationId="RunTest" />
           </StackPanel>
+          <TextBlock Text="{i:T perf.intro}" Style="{StaticResource MutedText}" MaxWidth="680" HorizontalAlignment="Left" Margin="0,0,24,0" />
         </DockPanel>
-      </Border>
 
-      <TextBlock Text="{i:T perf.empty}" Style="{StaticResource Body}" MaxWidth="680" HorizontalAlignment="Left" Margin="0,24,0,0" Visibility="{Binding Runs, Converter={StaticResource VisibleWhen}, ConverterParameter=not}" />
-      <StackPanel Margin="0,26,0,0" Visibility="{Binding Runs, Converter={StaticResource VisibleWhen}}">
-        <TextBlock Text="{Binding Headline}" Style="{StaticResource SectionTitle}" FontSize="18" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-        <TextBlock Text="{Binding Note}" Style="{StaticResource Body}" MaxWidth="680" HorizontalAlignment="Left" Margin="0,6,0,0" Visibility="{Binding Note, Converter={StaticResource VisibleWhen}}" />
+        <Border Style="{StaticResource Card}" Margin="0,20,0,0" Visibility="{Binding Run.IsRunning, Converter={StaticResource VisibleWhen}}">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="{i:T common.stop}" Command="{Binding Stop}" />
+            <StackPanel>
+              <TextBlock Text="{Binding Stage}" Style="{StaticResource Body}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+              <TextBlock Text="{i:T perf.wait}" Style="{StaticResource MutedText}" Margin="0,2,16,0" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
 
-        <Grid Margin="0,20,0,4">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /><ColumnDefinition Width="130" /><ColumnDefinition Width="130" /><ColumnDefinition Width="150" /></Grid.ColumnDefinitions>
-          <TextBlock Text="{i:T report.col.metric}" Style="{StaticResource ColumnHeader}" />
-          <TextBlock Grid.Column="1" Text="{i:T perf.history}" Style="{StaticResource ColumnHeader}" />
-          <TextBlock Grid.Column="2" Text="{i:T report.col.value}" Style="{StaticResource ColumnHeader}" HorizontalAlignment="Right" />
-          <TextBlock Grid.Column="3" Text="{i:T report.col.baseline}" Style="{StaticResource ColumnHeader}" HorizontalAlignment="Right" />
-          <TextBlock Grid.Column="4" Text="{i:T compare.change}" Style="{StaticResource ColumnHeader}" HorizontalAlignment="Right" />
-        </Grid>
-        <ItemsControl ItemsSource="{Binding Metrics}" Focusable="False">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Border Style="{StaticResource Rule}" Padding="0,10">
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /><ColumnDefinition Width="130" /><ColumnDefinition Width="130" /><ColumnDefinition Width="150" /></Grid.ColumnDefinitions>
-                  <StackPanel Margin="0,0,20,0">
-                    <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding Hint}" Style="{StaticResource MutedText}" FontSize="12" />
-                  </StackPanel>
-                  <c:TimeChart Grid.Column="1" Height="28" IsSparkline="True" Maximum="0" Points="{Binding History}" Span="{Binding Span}" Stroke="{DynamicResource Chart.1}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding Value}" Style="{StaticResource Number}" FontWeight="SemiBold" />
-                  <TextBlock Grid.Column="3" Text="{Binding Baseline}" Style="{StaticResource Number}" />
-                  <TextBlock x:Name="Change" Grid.Column="4" Text="{Binding Change}" Style="{StaticResource Number}" Foreground="{DynamicResource Muted}" />
-                </Grid>
-              </Border>
-              <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Verdict}" Value="Slower"><Setter TargetName="Change" Property="Foreground" Value="{DynamicResource Bad}" /><Setter TargetName="Change" Property="FontWeight" Value="SemiBold" /></DataTrigger>
-                <DataTrigger Binding="{Binding Verdict}" Value="Faster"><Setter TargetName="Change" Property="Foreground" Value="{DynamicResource Good}" /><Setter TargetName="Change" Property="FontWeight" Value="SemiBold" /></DataTrigger>
-              </DataTemplate.Triggers>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <TextBlock Text="{i:T perf.scale}" Style="{StaticResource MutedText}" FontSize="12" MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,0" />
+        <TextBlock Text="{i:T perf.empty}" Style="{StaticResource Body}" MaxWidth="680" HorizontalAlignment="Left" Margin="0,24,0,0" Visibility="{Binding Runs, Converter={StaticResource VisibleWhen}, ConverterParameter=not}" />
+        <StackPanel Margin="0,26,0,0" Visibility="{Binding Runs, Converter={StaticResource VisibleWhen}}">
+          <TextBlock Text="{Binding Headline}" Style="{StaticResource SectionTitle}" FontSize="18" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Text="{Binding Note}" Style="{StaticResource Body}" MaxWidth="680" HorizontalAlignment="Left" Margin="0,6,0,0" Visibility="{Binding Note, Converter={StaticResource VisibleWhen}}" />
 
-        <TextBlock Text="{i:T perf.runs}" Style="{StaticResource SectionTitle}" Margin="0,30,0,6" />
-        <ListBox ItemsSource="{Binding Runs}" SelectedItem="{Binding Selected}" MaxHeight="300" AutomationProperties.Name="{i:T perf.runs}">
-          <ListBox.ItemTemplate>
-            <DataTemplate>
-              <DockPanel>
-                <Button DockPanel.Dock="Right" Content="{i:T freeze.delete}" Style="{StaticResource QuietButton}" CommandParameter="{Binding}" Command="{Binding DataContext.Delete, RelativeSource={RelativeSource AncestorType=UserControl}}" AutomationProperties.HelpText="{Binding Time}" />
-                <TextBlock Text="{Binding Time}" Style="{StaticResource Body}" Width="170" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
-              </DockPanel>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
+          <Grid Margin="0,20,0,4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /><ColumnDefinition Width="130" /><ColumnDefinition Width="130" /><ColumnDefinition Width="150" /></Grid.ColumnDefinitions>
+            <TextBlock Text="{i:T report.col.metric}" Style="{StaticResource ColumnHeader}" />
+            <TextBlock Grid.Column="1" Text="{i:T perf.history}" Style="{StaticResource ColumnHeader}" />
+            <TextBlock Grid.Column="2" Text="{i:T report.col.value}" Style="{StaticResource ColumnHeader}" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="3" Text="{i:T report.col.baseline}" Style="{StaticResource ColumnHeader}" HorizontalAlignment="Right" />
+            <TextBlock Grid.Column="4" Text="{i:T compare.change}" Style="{StaticResource ColumnHeader}" HorizontalAlignment="Right" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Metrics}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Style="{StaticResource Rule}" Padding="0,10">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /><ColumnDefinition Width="130" /><ColumnDefinition Width="130" /><ColumnDefinition Width="150" /></Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,20,0">
+                      <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding Hint}" Style="{StaticResource MutedText}" FontSize="12" />
+                    </StackPanel>
+                    <c:TimeChart Grid.Column="1" Height="28" IsSparkline="True" Maximum="0" Points="{Binding History}" Span="{Binding Span}" Stroke="{DynamicResource Chart.1}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding Value}" Style="{StaticResource Number}" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="3" Text="{Binding Baseline}" Style="{StaticResource Number}" />
+                    <TextBlock x:Name="Change" Grid.Column="4" Text="{Binding Change}" Style="{StaticResource Number}" Foreground="{DynamicResource Muted}" />
+                  </Grid>
+                </Border>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding Verdict}" Value="Slower"><Setter TargetName="Change" Property="Foreground" Value="{DynamicResource Bad}" /><Setter TargetName="Change" Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                  <DataTrigger Binding="{Binding Verdict}" Value="Faster"><Setter TargetName="Change" Property="Foreground" Value="{DynamicResource Good}" /><Setter TargetName="Change" Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                </DataTemplate.Triggers>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="{i:T perf.scale}" Style="{StaticResource MutedText}" FontSize="12" MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,0" />
+
+          <TextBlock Text="{i:T perf.runs}" Style="{StaticResource SectionTitle}" Margin="0,30,0,6" />
+          <ListBox ItemsSource="{Binding Runs}" SelectedItem="{Binding Selected}" MaxHeight="300" AutomationProperties.Name="{i:T perf.runs}">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="{i:T freeze.delete}" Style="{StaticResource QuietButton}" CommandParameter="{Binding}" Command="{Binding DataContext.Delete, RelativeSource={RelativeSource AncestorType=UserControl}}" AutomationProperties.HelpText="{Binding Time}" />
+                  <TextBlock Text="{Binding Time}" Style="{StaticResource Body}" Width="170" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

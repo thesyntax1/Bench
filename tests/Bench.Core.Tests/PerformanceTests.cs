@@ -112,7 +112,7 @@ public class PerformanceTests
         var item = Assert.Single(store.Read());
         var system = new SystemInfo("WORKPC", "Windows 11", "26100", "CPU", 8, 16UL << 30, Start, false);
 
-        var html = ComparisonReport.ToHtml(item, system, "Service & Co", "1.0", hideIdentity: true);
+        var html = ComparisonReport.ToHtml(item, system, new ServiceProfile("Service & Co", "Main street 1\n+90 555", "Ali", null), null, "1.0", hideIdentity: true);
         Assert.Contains("SSD &lt;new&gt;", html);
         Assert.Contains("in &lt;a&gt; year", html);
         Assert.Contains("Service &amp; Co", html);
@@ -120,8 +120,8 @@ public class PerformanceTests
         Assert.Contains("Title of disk", html);
         Assert.Contains("File cleanup", html);
         Assert.DoesNotContain("WORKPC", html);
-        Assert.Contains("WORKPC", ComparisonReport.ToHtml(item, system, "", "1.0", hideIdentity: false));
-        Assert.Throws<ArgumentException>(() => ComparisonReport.ToHtml(item with { After = null }, system, "", "1.0", true));
+        Assert.Contains("WORKPC", ComparisonReport.ToHtml(item, system, ServiceProfile.Empty, null, "1.0", hideIdentity: false));
+        Assert.Throws<ArgumentException>(() => ComparisonReport.ToHtml(item with { After = null }, system, ServiceProfile.Empty, null, "1.0", true));
     }
 
     private static PerformanceResult Result(int day, double cpu, double read) => new("r" + day, Start.AddDays(day), "C:", PerformanceResult.CurrentVersion, false, 3,

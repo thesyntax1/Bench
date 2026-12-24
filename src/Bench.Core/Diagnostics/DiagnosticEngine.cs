@@ -9,6 +9,7 @@ using Bench.Core.Processes;
 using Bench.Core.Repair;
 using Bench.Core.Security;
 using Bench.Core.Startup;
+using Bench.Core.Stress;
 using Bench.Core.Updates;
 
 namespace Bench.Core.Diagnostics;
@@ -37,6 +38,7 @@ public sealed record DiagnosticInput
     public IReadOnlyList<UpdateIssue> UpdateIssues { get; init; } = [];
     public IReadOnlyList<FreezeRecord> Freezes { get; init; } = [];
     public IReadOnlyList<PerformanceResult> Performances { get; init; } = [];
+    public IReadOnlyList<StressResult> Stresses { get; init; } = [];
     public IReadOnlyList<(ProcessGroup Group, IReadOnlyList<ProcessInsight> Insights)> Processes { get; init; } = [];
 }
 
@@ -62,6 +64,7 @@ public static class DiagnosticEngine
         StuckUpdates(input, findings);
         RepeatedFreezes(input, findings);
         LostSpeed(input, findings);
+        FailedUnderLoad(input, findings);
         StartupLoad(input, findings);
         BootTrend(input, findings);
         BusyProcesses(input, findings);
@@ -236,6 +239,16 @@ public static class DiagnosticEngine
         findings.Add(new Finding("performance", FindingSeverity.Attention, Loc.T("finding.slower.title"), Loc.T("finding.slower.why"),
             Loc.T(disk ? "finding.slower.do.disk" : "finding.slower.do.cpu"),
             slower.Select(m => new KeyValuePair<string, string>(m.Name, Loc.T("finding.slower.change", m.BaselineText, m.Text, Format.Percent(-m.ChangePercent!.Value)))).ToList(), FindingTarget.Performance));
+    }
+
+    private static void FailedUnderLoad(DiagnosticInput input, List<Finding> findings)
+    {
+        // Parts age and get replaced, so an old result says little about the PC of today.
+        if (StressAnalyzer.Current(input.Stresses) is not { } test || input.Now - test.Time > TimeSpan.FromDays(90)) return;
+        // Lost speed alone is usual for thin laptops; the page of the test explains it.
+        if (StressAnalyzer.Issues(test).FirstOrDefault(i => i.Kind != StressIssueKind.Throttled) is not { } issue) return;
+        findings.Add(new Finding("stress", StressAnalyzer.IsFault(issue.Kind) ? FindingSeverity.Critical : FindingSeverity.Attention, Loc.T("finding.stress.title", issue.Title),
+            issue.Why, issue.Suggestion, Evidence(("evidence.last", Format.DateTime(test.Time)), ("evidence.duration", Format.Duration(test.Duration))), FindingTarget.Stress));
     }
 
     private static void StartupLoad(DiagnosticInput input, List<Finding> findings)

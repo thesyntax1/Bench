@@ -7,10 +7,12 @@
 - Donma kayıtları 90 gün saklanır: o sıradaki işlemci, disk ve bellek yükü ile en yoğun programların adları. Pencere başlıkları ve içerikleri okunmaz. Donmalar sayfasından kapatılabilir.
 - Mavi ekran dökümlerinden yalnızca zaman, durdurma kodu ve sürücü bilgileri 1 yıl saklanır. Dökümdeki bellek içeriği saklanmaz.
 - Güvenlik sayfasındaki sonuçlar saklanmaz. Hesap adları ekranda görünür; rapora yalnızca adların gizlenmemesi seçilirse yazılır.
-- Performans testleri ve önce/sonra karşılaştırmaları, sen silene kadar saklanır.
+- Performans ve dayanıklılık testleri ile önce/sonra karşılaştırmaları (müşteri adı ve iş numarası dahil), sen silene kadar saklanır.
+- Haftalık özetler 400 gün saklanır. Ayarlar sayfasından kapatılabilir.
+- Firma adı, iletişim bilgisi ve logo yalnızca yerel veritabanında durur ve servis raporuna yazılır.
 - Kurulu programların, sürücülerin, Windows sürümünün ve başlangıç kayıtlarının son listesi tutulur. Listeler arasındaki farklar 90 gün saklanır.
 - Hesap, telemetri ve otomatik güncelleme denetimi yoktur.
-- Rapor yalnızca seçtiğin yere kaydedilir ve hiçbir yere gönderilmez.
+- Rapor yalnızca seçtiğin yere kaydedilir ve hiçbir yere gönderilmez. PDF, bilgisayardaki Microsoft Edge ile geçici bir profilde hazırlanır; rapor internetten hiçbir şey yüklemez.
 
 ## Ağ
 

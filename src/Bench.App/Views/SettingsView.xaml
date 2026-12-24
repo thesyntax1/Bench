@@ -38,6 +38,15 @@
       </Border>
       <Border Style="{StaticResource Rule}" Padding="0,14">
         <DockPanel>
+          <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding WeeklyReview}" AutomationProperties.Name="{i:T settings.weekly}" VerticalAlignment="Center" />
+          <StackPanel Margin="0,0,24,0">
+            <TextBlock Text="{i:T settings.weekly}" Style="{StaticResource Body}" />
+            <TextBlock Text="{i:T settings.weekly.why}" Style="{StaticResource MutedText}" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <Border Style="{StaticResource Rule}" Padding="0,14">
+        <DockPanel>
           <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="{i:T settings.autostart}" VerticalAlignment="Center" />
           <StackPanel Margin="0,0,24,0">
             <TextBlock Text="{i:T settings.autostart}" Style="{StaticResource Body}" />
@@ -64,7 +73,22 @@
           </StackPanel>
         </DockPanel>
       </Border>
-      <TextBlock Text="{Binding VersionText}" Style="{StaticResource MutedText}" Margin="0,18,0,0" />
+      <TextBlock Text="{i:T settings.business}" Style="{StaticResource SectionTitle}" Margin="0,30,0,0" />
+      <TextBlock Text="{i:T settings.business.why}" Style="{StaticResource MutedText}" Margin="0,4,0,14" />
+      <TextBlock Text="{i:T settings.business.name}" Style="{StaticResource ColumnHeader}" Margin="0,0,0,4" />
+      <TextBox Text="{Binding Business, UpdateSourceTrigger=PropertyChanged, Delay=400}" MaxLength="100" Width="480" HorizontalAlignment="Left" AutomationProperties.Name="{i:T settings.business.name}" AutomationProperties.AutomationId="Business" />
+      <TextBlock Text="{i:T settings.business.contact}" Style="{StaticResource ColumnHeader}" Margin="0,12,0,4" />
+      <TextBox Text="{Binding BusinessContact, UpdateSourceTrigger=PropertyChanged, Delay=400}" MaxLength="300" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" Width="480" HorizontalAlignment="Left" VerticalContentAlignment="Top" AutomationProperties.Name="{i:T settings.business.contact}" AutomationProperties.AutomationId="BusinessContact" />
+      <TextBlock Text="{i:T settings.business.logo}" Style="{StaticResource ColumnHeader}" Margin="0,12,0,4" />
+      <!-- White as on paper, so that a dark logo can be seen in the dark theme too. -->
+      <Border Background="White" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4" Padding="12" HorizontalAlignment="Left" Margin="0,0,0,10" Visibility="{Binding Logo, Converter={StaticResource VisibleWhen}}">
+        <Image Source="{Binding Logo}" MaxWidth="240" MaxHeight="80" StretchDirection="DownOnly" />
+      </Border>
+      <StackPanel Orientation="Horizontal">
+        <Button Content="{i:T settings.business.logo.choose}" Command="{Binding ChooseLogo}" />
+        <Button Content="{i:T settings.business.logo.remove}" Command="{Binding RemoveLogo}" Margin="8,0,0,0" Visibility="{Binding Logo, Converter={StaticResource VisibleWhen}}" />
+      </StackPanel>
+      <TextBlock Text="{Binding VersionText}" Style="{StaticResource MutedText}" Margin="0,30,0,0" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

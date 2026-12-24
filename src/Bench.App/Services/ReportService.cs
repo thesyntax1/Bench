@@ -1,5 +1,7 @@
 using System.IO;
+using Bench.Core.Localization;
 using Bench.Core.Reports;
+using Bench.Platform;
 
 namespace Bench.App.Services;
 
@@ -29,6 +31,7 @@ public static class ReportService
             Dumps = facts.Dumps,
             Security = facts.Security,
             Performances = facts.Performances,
+            Stresses = facts.Stresses,
             Actions = services.Journal.Read(50),
         };
         return json ? ReportBuilder.ToJson(data, hideIdentity) : ReportBuilder.ToHtml(data, hideIdentity);
@@ -41,6 +44,14 @@ public static class ReportService
         await services.Diagnostics.RefreshAsync().ConfigureAwait(false);
         await Task.Delay(Observation).ConfigureAwait(false);
         var json = Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase);
-        await File.WriteAllTextAsync(path, Build(services, json, hideIdentity)).ConfigureAwait(false);
+        await WriteAsync(path, Build(services, json, hideIdentity)).ConfigureAwait(false);
+    }
+
+    /// <summary>Saves the text as it is, or printed on paper when the name asks for a PDF.</summary>
+    public static async Task WriteAsync(string path, string text)
+    {
+        if (!Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase)) await File.WriteAllTextAsync(path, text).ConfigureAwait(false);
+        else if (!PdfPrinter.IsAvailable) throw new InvalidOperationException(Loc.T("pdf.noedge"));
+        else if (!await PdfPrinter.PrintAsync(text, path).ConfigureAwait(false)) throw new InvalidOperationException(Loc.T("pdf.failed"));
     }
 }

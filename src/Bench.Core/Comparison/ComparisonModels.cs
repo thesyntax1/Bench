@@ -29,9 +29,20 @@ public sealed record MachineSnapshot
 public sealed record WorkItem(DateTimeOffset Time, string Text, bool ByBench);
 
 /// <summary>One piece of work on the PC with the state before and after it.</summary>
-public sealed record ComparisonCase(string Id, DateTimeOffset Time, string Title, MachineSnapshot Before, MachineSnapshot? After, IReadOnlyList<WorkItem> Work, string Note) : IRecord
+/// <param name="Customer">For whom the work was done.</param>
+/// <param name="Reference">Job number of the workshop.</param>
+public sealed record ComparisonCase(string Id, DateTimeOffset Time, string Title, MachineSnapshot Before, MachineSnapshot? After, IReadOnlyList<WorkItem> Work, string Note,
+    string Customer = "", string Reference = "") : IRecord
 {
     public const string Kind = "comparison";
+}
+
+/// <summary>Who hands over the report. Everything can be empty.</summary>
+/// <param name="Contact">Address, phone and the like, one per line.</param>
+/// <param name="Logo">PNG image.</param>
+public sealed record ServiceProfile(string Business, string Contact, string PreparedBy, byte[]? Logo)
+{
+    public static readonly ServiceProfile Empty = new("", "", "", null);
 }
 
 public enum ComparisonVerdict { Same, Better, Worse, Neutral }

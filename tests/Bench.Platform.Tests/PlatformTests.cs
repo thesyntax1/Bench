@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Bench.Core.Changes;
 using Bench.Core.Startup;
+using Bench.Core.Stress;
 using Bench.Core.Updates;
 using Bench.Platform;
 using Microsoft.Win32;
@@ -183,6 +184,65 @@ public class PlatformTests
         finally
         {
             Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void Endurance_test_loads_every_part_without_false_errors()
+    {
+        var folder = Directory.CreateTempSubdirectory("bench-stress-").FullName;
+        try
+        {
+            var reports = 0;
+            var result = new StressProbe().Run(new StressPlan(TimeSpan.FromSeconds(6), Enum.GetValues<StressPart>(), folder), _ => reports++, CancellationToken.None);
+            Assert.InRange(reports, 3, 7);
+            Assert.Null(result.SustainedPercent);
+            Assert.All(result.Parts, p => Assert.Equal((0L, 0), (p.Errors, p.Code)));
+            Assert.DoesNotContain(result.Parts, p => p.Skip == StressSkip.Failed);
+            Assert.True(result.Parts.Single(p => p.Part == StressPart.Cpu).Checks > 100);
+            // Large memory may still be written to when the time is over.
+            Assert.All(result.Parts.Where(p => p.Part != StressPart.Memory), p => Assert.True(p.WasTested || p.Skip != StressSkip.None, p.ToString()));
+            Assert.Empty(Directory.GetFiles(folder));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void Cancelled_endurance_test_ends_quickly()
+    {
+        using var cancel = new CancellationTokenSource(1500);
+        var clock = Stopwatch.StartNew();
+        new StressProbe().Run(new StressPlan(TimeSpan.FromMinutes(5), [StressPart.Cpu, StressPart.Memory], Path.GetTempPath()), _ => { }, cancel.Token);
+        Assert.InRange(clock.Elapsed.TotalSeconds, 1, 10);
+    }
+
+    [Fact]
+    public void Shader_and_processor_calculate_the_same()
+    {
+        // Machines without a graphics card have the one that Windows calculates itself.
+        using var load = GraphicsLoad.Software();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        load.Work(0, stop.Token);
+        var result = load.Result();
+        Assert.True(result is { WasTested: true, Errors: 0, Code: 0 }, result.ToString());
+    }
+
+    [Fact]
+    public async Task Report_becomes_a_pdf()
+    {
+        if (!PdfPrinter.IsAvailable) return;
+        var file = Path.Combine(Path.GetTempPath(), $"bench-{Guid.NewGuid():N}.pdf");
+        try
+        {
+            Assert.True(await PdfPrinter.PrintAsync("<!doctype html><meta charset=utf-8><h1>Ölçüm raporu</h1>", file));
+            Assert.InRange(new FileInfo(file).Length, 1000, 10_000_000);
+        }
+        finally
+        {
+            File.Delete(file);
         }
     }
 
