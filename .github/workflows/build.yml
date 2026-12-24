@@ -43,12 +43,12 @@ jobs:
           REPAIR: ${{ startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[repair]') }}
           STRESS: ${{ startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[stress]') }}
         run: ./tools/smoke.ps1 -Repair:($env:REPAIR -eq 'true') -Stress:($env:STRESS -eq 'true')
-      - name: Temporary look stress-done
+      - name: Temporary look service-dialog
         if: ${{ !cancelled() && hashFiles('artifacts/screens/*.png') != '' }}
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
-          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/stress-done.png")
+          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/service-dialog.png")
           $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
           for ($scale = 1.0; $scale -gt 0.4; $scale -= 0.1) {
               $small = [Drawing.Bitmap]::new($image, [int]($image.Width * $scale), [int]($image.Height * $scale))
@@ -62,7 +62,7 @@ jobs:
               if ($memory.Length -lt 29900) { break }
           }
           $text = [Convert]::ToBase64String($memory.ToArray())
-          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG stress-done $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
+          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG service-dialog $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
       - name: Temporary look service-report
         if: ${{ !cancelled() && hashFiles('artifacts/screens/*.png') != '' }}
         shell: pwsh

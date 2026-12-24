@@ -418,7 +418,8 @@ Write-Result 'Comparison' (Get-Texts 90)
 if ((Get-Texts 90) -match 'Bench\.exe') { throw 'Bench took its own speed test for a problem' }
 
 # The service report, saved through the file dialog of Windows and printed by Edge.
-$paper = Join-Path $env:TEMP 'bench-service.pdf'
+# Not the temporary folder: its short name can contain a tilde, which is Enter for SendKeys.
+$paper = Join-Path $env:PUBLIC 'bench-service.pdf'
 New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Force | New-ItemProperty -Name HideFirstRunExperience -Value 1 -PropertyType DWord -Force | Out-Null
 Set-Text (Find-ById 'Customer') 'Jane Example'
 Set-Text (Find-ById 'Reference') '2026-017'
@@ -426,10 +427,11 @@ Invoke-Button (Find-ById 'CompareSave')
 $modal = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
 Wait-For 'The file dialog' 30 { $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $modal) }
 Start-Sleep -Seconds 2
-$dialog = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $modal)
-Set-Text (Find-All $dialog ([Windows.Automation.ControlType]::Edit) | Where-Object { $_.Current.AutomationId -eq '1001' } | Select-Object -First 1) $paper
+# The box with the file name has the focus and its text is selected.
+[Windows.Forms.SendKeys]::SendWait($paper)
+Start-Sleep -Seconds 1
 Save-Screen 'service-dialog'
-Invoke-Button (Find-All $dialog ([Windows.Automation.ControlType]::Button) | Where-Object { $_.Current.AutomationId -eq '1' } | Select-Object -First 1)
+[Windows.Forms.SendKeys]::SendWait('{ENTER}')
 Wait-For 'The service report' 90 { Test-Path $paper }
 Start-Sleep -Seconds 12
 Save-Screen 'service-report'
