@@ -41,6 +41,21 @@ jobs:
           # The repair trial is slow, so it runs for releases and when the commit message asks for it.
           REPAIR: ${{ startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[repair]') }}
         run: ./tools/smoke.ps1 -Repair:($env:REPAIR -eq 'true')
+      - name: Temporary look
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($name in 'updates-windows', 'updates-drivers', 'updates-programs') {
+              $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/$name.png")
+              $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+              $options = [Drawing.Imaging.EncoderParameters]::new(1)
+              $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]45)
+              $memory = [IO.MemoryStream]::new()
+              $image.Save($memory, $codec, $options)
+              $text = [Convert]::ToBase64String($memory.ToArray())
+              for ($i = 0; $i * 50000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG $name $i::$($text.Substring($i * 50000, [math]::Min(50000, $text.Length - $i * 50000)))" }
+          }
       - uses: actions/upload-artifact@v7
         if: always()
         with:

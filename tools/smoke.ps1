@@ -335,7 +335,10 @@ if (Test-Path $winget) {
         Start-Sleep -Seconds 8
         Save-Screen 'updates-program-done'
         $left = @(Find-All $window ([Windows.Automation.ControlType]::CheckBox) | Where-Object { $_.Current.AutomationId -like 'Select *' }).Count
-        Write-Result 'Programs updated' "$running`n$(foreach ($id in $old) { & $winget list --id $id --exact --disable-interactivity | Select-Object -Last 1 })"
+        $installed = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+            Where-Object DisplayName -match '^(Everything|Notepad\+\+)' | ForEach-Object { "$($_.DisplayName): $($_.DisplayVersion)" }
+        Write-Result 'Programs updated' "$running`n$($installed -join "`n")"
+        if ($installed -match ': (1\.4\.1\.1024|8\.9\.1)$') { throw "An old version is still installed: $installed" }
         if ($left -ne $boxes.Count - $old.Count) { throw "$($boxes.Count) updates before, $left after $($old.Count) were installed" }
     }
 }
