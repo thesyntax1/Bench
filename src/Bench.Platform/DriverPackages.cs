@@ -16,9 +16,9 @@ internal static unsafe class DriverPackages
     public static IReadOnlyList<PackageVersion> Compatible(string deviceId)
     {
         var found = new List<PackageVersion>();
-        Visit(deviceId, (_, ref _, ref driver, inf) =>
+        Visit(deviceId, (_, ref _, driver, inf) =>
         {
-            found.Add(new PackageVersion(Provider(ref driver), new DriverVersion(inf, VersionText(driver.Version), Date(driver.Date))));
+            found.Add(new PackageVersion(Provider(driver), new DriverVersion(inf, VersionText(driver->Version), Date(driver->Date))));
             return false;
         });
         return found;
@@ -29,17 +29,17 @@ internal static unsafe class DriverPackages
     public static bool? Install(string deviceId, string inf, string provider)
     {
         bool? restart = null;
-        Visit(deviceId, (set, ref device, ref driver, name) =>
+        Visit(deviceId, (set, ref device, driver, name) =>
         {
-            if (!name.Equals(inf, StringComparison.OrdinalIgnoreCase) || !DriverStore.IsSame(Provider(ref driver), provider)) return false;
-            if (!Native.DiInstallDevice(0, set, ref device, ref driver, 0, out var needed)) throw new Win32Exception(Marshal.GetLastPInvokeError());
+            if (!name.Equals(inf, StringComparison.OrdinalIgnoreCase) || !DriverStore.IsSame(Provider(driver), provider)) return false;
+            if (!Native.DiInstallDevice(0, set, ref device, driver, 0, out var needed)) throw new Win32Exception(Marshal.GetLastPInvokeError());
             restart = needed;
             return true;
         });
         return restart;
     }
 
-    private delegate bool Visitor(nint set, ref Native.DeviceInfo device, ref Native.DriverInfo driver, string inf);
+    private delegate bool Visitor(nint set, ref Native.DeviceInfo device, Native.DriverInfo* driver, string inf);
 
     /// <summary>Goes through the drivers until the visitor returns true.</summary>
     private static void Visit(string deviceId, Visitor visitor)
@@ -54,19 +54,19 @@ internal static unsafe class DriverPackages
             if (!Native.SetupDiOpenDeviceInfo(set, deviceId, 0, 0, ref device)) return;
             // Without this flag Windows hides drivers that ask not to be offered in its own list.
             var parameters = new Native.DeviceInstallParameters { Size = sizeof(Native.DeviceInstallParameters) };
-            if (Native.SetupDiGetDeviceInstallParams(set, ref device, ref parameters))
+            if (Native.SetupDiGetDeviceInstallParams(set, ref device, &parameters))
             {
                 parameters.FlagsEx |= AllowExcluded;
-                Native.SetupDiSetDeviceInstallParams(set, ref device, ref parameters);
+                Native.SetupDiSetDeviceInstallParams(set, ref device, &parameters);
             }
 
             if (!Native.SetupDiBuildDriverInfoList(set, ref device, Compatibles)) return;
             var driver = new Native.DriverInfo { Size = sizeof(Native.DriverInfo) };
-            for (uint i = 0; Native.SetupDiEnumDriverInfo(set, ref device, Compatibles, i, ref driver); i++)
+            for (uint i = 0; Native.SetupDiEnumDriverInfo(set, ref device, Compatibles, i, &driver); i++)
             {
                 detail->Size = sizeof(Native.DriverDetail);
-                if (!Native.SetupDiGetDriverInfoDetail(set, ref device, ref driver, detail, detailSize, out _)) continue;
-                if (visitor(set, ref device, ref driver, Path.GetFileName(new string(detail->Inf)))) return;
+                if (!Native.SetupDiGetDriverInfoDetail(set, ref device, &driver, detail, detailSize, out _)) continue;
+                if (visitor(set, ref device, &driver, Path.GetFileName(new string(detail->Inf)))) return;
             }
         }
         finally
@@ -76,10 +76,7 @@ internal static unsafe class DriverPackages
         }
     }
 
-    private static string Provider(ref Native.DriverInfo driver)
-    {
-        fixed (char* text = driver.Provider) return new string(text).Trim();
-    }
+    private static string Provider(Native.DriverInfo* driver) => new string(driver->Provider).Trim();
 
     private static string VersionText(ulong v) => $"{v >> 48}.{(v >> 32) & 0xFFFF}.{(v >> 16) & 0xFFFF}.{v & 0xFFFF}";
 

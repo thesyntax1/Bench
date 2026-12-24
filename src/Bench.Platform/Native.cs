@@ -221,7 +221,7 @@ internal static class Native
         public nint Reserved;
     }
 
-    /// <summary>SP_DEVINSTALL_PARAMS.</summary>
+    /// <summary>SP_DEVINSTALL_PARAMS. Passed by address like the two below: by reference .NET would convert the characters to one byte each.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct DeviceInstallParameters
     {
@@ -273,11 +273,11 @@ internal static class Native
 
     [DllImport("setupapi.dll", EntryPoint = "SetupDiGetDeviceInstallParamsW", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool SetupDiGetDeviceInstallParams(nint set, ref DeviceInfo device, ref DeviceInstallParameters parameters);
+    public static extern unsafe bool SetupDiGetDeviceInstallParams(nint set, ref DeviceInfo device, DeviceInstallParameters* parameters);
 
     [DllImport("setupapi.dll", EntryPoint = "SetupDiSetDeviceInstallParamsW", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool SetupDiSetDeviceInstallParams(nint set, ref DeviceInfo device, ref DeviceInstallParameters parameters);
+    public static extern unsafe bool SetupDiSetDeviceInstallParams(nint set, ref DeviceInfo device, DeviceInstallParameters* parameters);
 
     [DllImport("setupapi.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -285,15 +285,15 @@ internal static class Native
 
     [DllImport("setupapi.dll", EntryPoint = "SetupDiEnumDriverInfoW", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool SetupDiEnumDriverInfo(nint set, ref DeviceInfo device, uint type, uint index, ref DriverInfo driver);
+    public static extern unsafe bool SetupDiEnumDriverInfo(nint set, ref DeviceInfo device, uint type, uint index, DriverInfo* driver);
 
     [DllImport("setupapi.dll", EntryPoint = "SetupDiGetDriverInfoDetailW", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern unsafe bool SetupDiGetDriverInfoDetail(nint set, ref DeviceInfo device, ref DriverInfo driver, DriverDetail* detail, int size, out int needed);
+    public static extern unsafe bool SetupDiGetDriverInfoDetail(nint set, ref DeviceInfo device, DriverInfo* driver, DriverDetail* detail, int size, out int needed);
 
     [DllImport("newdev.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool DiInstallDevice(nint window, nint set, ref DeviceInfo device, ref DriverInfo driver, uint flags, [MarshalAs(UnmanagedType.Bool)] out bool restart);
+    public static extern unsafe bool DiInstallDevice(nint window, nint set, ref DeviceInfo device, DriverInfo* driver, uint flags, [MarshalAs(UnmanagedType.Bool)] out bool restart);
 
     /// <summary>SERVICE_STATUS.</summary>
     [StructLayout(LayoutKind.Sequential)]
