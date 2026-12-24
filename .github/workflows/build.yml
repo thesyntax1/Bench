@@ -24,16 +24,17 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build, test and package
         shell: pwsh
-        run: ./build.ps1
-      - name: Name the failed tests
+        run: ./build.ps1 *>&1 | Tee-Object "$env:RUNNER_TEMP/build.log"
+      - name: Explain the failure
         if: failure()
         shell: pwsh
         run: |
-          foreach ($file in Get-ChildItem artifacts/tests/*.trx -ErrorAction SilentlyContinue) {
-              foreach ($test in ([xml](Get-Content $file -Raw)).TestRun.Results.UnitTestResult | Where-Object outcome -eq 'Failed') {
-                  $text = "$($test.Output.ErrorInfo.Message)`n$($test.Output.ErrorInfo.StackTrace)"
-                  Write-Host "::error title=$($test.testName)::$($text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
-              }
+          # Annotations can be read without downloading the log. A crashed test run leaves no readable results.
+          $lines = Get-Content "$env:RUNNER_TEMP/build.log" | Where-Object { $_ -notmatch '^\s*$' }
+          $failed = $lines | Select-String -Pattern '\[FAIL\]|: error |crash|abort|Unhandled|^\s+Failed ' -Context 0, 8 | Select-Object -First 8 | ForEach-Object { $_.ToString() }
+          foreach ($text in ($failed -join "`n"), ($lines | Select-Object -Last 25 | Out-String)) {
+              $text = $text.Substring(0, [math]::Min(3500, $text.Length))
+              Write-Host "::error title=Build log::$($text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
           }
       - name: Install, open and uninstall
         shell: pwsh
@@ -43,7 +44,7 @@ jobs:
           STRESS: ${{ startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[stress]') }}
         run: ./tools/smoke.ps1 -Repair:($env:REPAIR -eq 'true') -Stress:($env:STRESS -eq 'true')
       - name: Temporary look stress-start
-        if: always()
+        if: ${{ !cancelled() && hashFiles('artifacts/screens/*.png') != '' }}
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
@@ -63,7 +64,7 @@ jobs:
           $text = [Convert]::ToBase64String($memory.ToArray())
           for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG stress-start $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
       - name: Temporary look stress-running
-        if: always()
+        if: ${{ !cancelled() && hashFiles('artifacts/screens/*.png') != '' }}
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
@@ -83,7 +84,7 @@ jobs:
           $text = [Convert]::ToBase64String($memory.ToArray())
           for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG stress-running $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
       - name: Temporary look stress-done
-        if: always()
+        if: ${{ !cancelled() && hashFiles('artifacts/screens/*.png') != '' }}
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
@@ -103,7 +104,7 @@ jobs:
           $text = [Convert]::ToBase64String($memory.ToArray())
           for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG stress-done $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
       - name: Temporary look settings-business
-        if: always()
+        if: ${{ !cancelled() && hashFiles('artifacts/screens/*.png') != '' }}
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
@@ -123,7 +124,7 @@ jobs:
           $text = [Convert]::ToBase64String($memory.ToArray())
           for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG settings-business $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
       - name: Temporary look service-report
-        if: always()
+        if: ${{ !cancelled() && hashFiles('artifacts/screens/*.png') != '' }}
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
@@ -143,7 +144,7 @@ jobs:
           $text = [Convert]::ToBase64String($memory.ToArray())
           for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG service-report $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
       - name: Temporary look overview-review
-        if: always()
+        if: ${{ !cancelled() && hashFiles('artifacts/screens/*.png') != '' }}
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
