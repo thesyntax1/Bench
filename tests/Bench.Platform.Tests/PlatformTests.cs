@@ -224,8 +224,11 @@ public class PlatformTests
     {
         // Machines without a graphics card have the one that Windows calculates itself.
         using var load = GraphicsLoad.Software();
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-        load.Work(0, stop.Token);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        var work = Task.Run(() => load.Work(0, stop.Token));
+        while (!work.IsCompleted && load.Result().Checks < 20) Thread.Sleep(100);
+        stop.Cancel();
+        work.Wait();
         var result = load.Result();
         Assert.True(result is { WasTested: true, Errors: 0, Code: 0 }, result.ToString());
     }
