@@ -15,11 +15,22 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        FitScreen();
         SourceInitialized += (_, _) => ThemeService.ApplyTitleBar(this);
         StateChanged += (_, _) => UpdateMonitor();
         IsVisibleChanged += (_, _) => UpdateMonitor();
         Overlay.IsVisibleChanged += OnDialogToggled;
         PreviewKeyDown += OnKey;
+    }
+
+    /// <summary>A small or enlarged screen has less room than the window wants; centred, its edges would lie outside.</summary>
+    private void FitScreen()
+    {
+        var room = SystemParameters.WorkArea;
+        MinWidth = Math.Min(MinWidth, room.Width);
+        MinHeight = Math.Min(MinHeight, room.Height);
+        Width = Math.Min(Width, room.Width);
+        Height = Math.Min(Height, room.Height);
     }
 
     private MainViewModel? Model => DataContext as MainViewModel;

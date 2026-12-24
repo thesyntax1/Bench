@@ -41,46 +41,6 @@ jobs:
           # The repair trial is slow, so it runs for releases and when the commit message asks for it.
           REPAIR: ${{ startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[repair]') }}
         run: ./tools/smoke.ps1 -Repair:($env:REPAIR -eq 'true')
-      - name: Temporary look updates-windows
-        if: always()
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/updates-windows.png")
-          $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
-          for ($scale = 1.0; $scale -gt 0.4; $scale -= 0.1) {
-              $small = [Drawing.Bitmap]::new($image, [int]($image.Width * $scale), [int]($image.Height * $scale))
-              foreach ($quality in 60, 45, 32) {
-                  $options = [Drawing.Imaging.EncoderParameters]::new(1)
-                  $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]$quality)
-                  $memory = [IO.MemoryStream]::new()
-                  $small.Save($memory, $codec, $options)
-                  if ($memory.Length -lt 29900) { break }
-              }
-              if ($memory.Length -lt 29900) { break }
-          }
-          $text = [Convert]::ToBase64String($memory.ToArray())
-          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG updates-windows $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
-      - name: Temporary look updates-drivers
-        if: always()
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/updates-drivers.png")
-          $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
-          for ($scale = 1.0; $scale -gt 0.4; $scale -= 0.1) {
-              $small = [Drawing.Bitmap]::new($image, [int]($image.Width * $scale), [int]($image.Height * $scale))
-              foreach ($quality in 60, 45, 32) {
-                  $options = [Drawing.Imaging.EncoderParameters]::new(1)
-                  $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]$quality)
-                  $memory = [IO.MemoryStream]::new()
-                  $small.Save($memory, $codec, $options)
-                  if ($memory.Length -lt 29900) { break }
-              }
-              if ($memory.Length -lt 29900) { break }
-          }
-          $text = [Convert]::ToBase64String($memory.ToArray())
-          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG updates-drivers $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
       - name: Temporary look updates-programs
         if: always()
         shell: pwsh
@@ -101,6 +61,46 @@ jobs:
           }
           $text = [Convert]::ToBase64String($memory.ToArray())
           for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG updates-programs $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
+      - name: Temporary look updates-program-running
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/updates-program-running.png")
+          $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          for ($scale = 1.0; $scale -gt 0.4; $scale -= 0.1) {
+              $small = [Drawing.Bitmap]::new($image, [int]($image.Width * $scale), [int]($image.Height * $scale))
+              foreach ($quality in 60, 45, 32) {
+                  $options = [Drawing.Imaging.EncoderParameters]::new(1)
+                  $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]$quality)
+                  $memory = [IO.MemoryStream]::new()
+                  $small.Save($memory, $codec, $options)
+                  if ($memory.Length -lt 29900) { break }
+              }
+              if ($memory.Length -lt 29900) { break }
+          }
+          $text = [Convert]::ToBase64String($memory.ToArray())
+          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG updates-program-running $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
+      - name: Temporary look updates-program-confirm
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $image = [Drawing.Image]::FromFile("$pwd/artifacts/screens/updates-program-confirm.png")
+          $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          for ($scale = 1.0; $scale -gt 0.4; $scale -= 0.1) {
+              $small = [Drawing.Bitmap]::new($image, [int]($image.Width * $scale), [int]($image.Height * $scale))
+              foreach ($quality in 60, 45, 32) {
+                  $options = [Drawing.Imaging.EncoderParameters]::new(1)
+                  $options.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]$quality)
+                  $memory = [IO.MemoryStream]::new()
+                  $small.Save($memory, $codec, $options)
+                  if ($memory.Length -lt 29900) { break }
+              }
+              if ($memory.Length -lt 29900) { break }
+          }
+          $text = [Convert]::ToBase64String($memory.ToArray())
+          for ($i = 0; $i * 4000 -lt $text.Length; $i++) { Write-Host "::notice title=IMG updates-program-confirm $i::$($text.Substring($i * 4000, [math]::Min(4000, $text.Length - $i * 4000)))" }
       - uses: actions/upload-artifact@v7
         if: always()
         with:

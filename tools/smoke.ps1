@@ -200,6 +200,9 @@ Write-Result 'Start' "Window after $([math]::Round($clock.Elapsed.TotalSeconds, 
 Start-Sleep -Seconds 15
 
 $window = [Windows.Automation.AutomationElement]::FromHandle($bench.MainWindowHandle)
+$place = $window.Current.BoundingRectangle
+$room = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+if ($place.Left -lt $room.Left -or $place.Top -lt $room.Top -or $place.Right -gt $room.Right -or $place.Bottom -gt $room.Bottom) { throw "The window ($place) lies outside the screen ($room)" }
 $list = (Find-All $window ([Windows.Automation.ControlType]::List))[0]
 $pages = Find-All $list ([Windows.Automation.ControlType]::ListItem)
 if ($pages.Count -ne $ids.Count) { throw "Expected $($ids.Count) pages, found $($pages.Count)" }
@@ -313,7 +316,9 @@ if (Test-Path $winget) {
     }
 
     Invoke-Button (Find-ById 'FindUpdates')
-    Wait-For 'The search for updates' 180 { (Find-ById 'FindUpdates').Current.IsEnabled }
+    # The button stays enabled for a moment after the click, so the list itself is awaited.
+    Start-Sleep -Seconds 3
+    Wait-For 'The search for updates' 180 { (Find-ById 'FindUpdates').Current.IsEnabled -and -not ($old | Where-Object { -not (Find-ById "Select $_") }) }
     Save-Screen 'updates-programs'
     $boxes = @(Find-All $window ([Windows.Automation.ControlType]::CheckBox) | Where-Object { $_.Current.AutomationId -like 'Select *' })
     $choices = foreach ($box in $boxes) {
@@ -324,6 +329,8 @@ if (Test-Path $winget) {
     Write-Result 'Programs' "$(Get-Texts 20)`n$($choices -join "`n")"
     if ($old) {
         Start-Sleep -Seconds 1
+        $chosen = @($boxes | Where-Object { $_.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'On' }).Count
+        if ($chosen -ne $old.Count) { throw "$chosen programs are selected instead of $($old.Count)" }
         Invoke-Button (Find-ById 'UpdateSelected')
         Start-Sleep -Seconds 1
         Save-Screen 'updates-program-confirm'

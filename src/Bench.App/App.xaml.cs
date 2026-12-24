@@ -187,7 +187,9 @@ public partial class App : Application
         old.Closed -= OnWindowClosed;
         var model = new MainViewModel(_services, () => Dispatcher.BeginInvoke(RebuildWindow));
         model.Selected = model.Items[^1];
-        _window = new MainWindow { DataContext = model, WindowStartupLocation = WindowStartupLocation.Manual, Left = old.Left, Top = old.Top, Width = old.Width, Height = old.Height };
+        // The bounds of a maximized window are those it had before.
+        var place = old.WindowState == WindowState.Normal ? new Rect(old.Left, old.Top, old.Width, old.Height) : old.RestoreBounds;
+        _window = new MainWindow { DataContext = model, WindowStartupLocation = WindowStartupLocation.Manual, Left = place.Left, Top = place.Top, Width = place.Width, Height = place.Height, WindowState = old.WindowState };
         _window.Closed += OnWindowClosed;
         _window.Show();
         (old.DataContext as MainViewModel)?.Detach();
