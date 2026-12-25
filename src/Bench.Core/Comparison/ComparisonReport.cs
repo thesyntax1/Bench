@@ -80,7 +80,7 @@ public static class ComparisonReport
         .business{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:28px}
         .business b{font-size:17px}.business p{margin:4px 0 0;color:var(--mut);white-space:pre-line}.business img{max-width:240px;max-height:80px}
         .sign{display:flex;gap:48px;padding-top:72px;break-inside:avoid}.sign div{flex:1;border-top:1px solid var(--fg);padding-top:6px;color:var(--mut)}
-        @media print{body{font-size:12px;line-height:1.45}h2{margin:14px 0 4px}th,td{padding:3px 12px 3px 0}table{margin:4px 0 8px}dl{gap:1px 20px}.business{padding-bottom:8px;margin-bottom:14px}.sign{padding-top:44px}footer{margin-top:12px;padding-top:6px;break-before:avoid}}
+        @media print{body{font-size:11px;line-height:1.3}main{padding:0}h1{font-size:19px}h2{font-size:13px;margin:9px 0 3px;break-after:avoid}h3{font-size:12px}th,td{padding:2px 10px 2px 0}table{margin:3px 0 6px}dl{gap:0 16px;margin:4px 0}article{margin:0 0 8px}.business{padding-bottom:6px;margin-bottom:10px}.business img{max-height:60px}.sign{padding-top:30px}footer{margin-top:8px;padding-top:4px;break-before:avoid}}
         """;
 
     private static void Findings(StringBuilder b, string key, IReadOnlyList<KnownFinding> findings, string style)
