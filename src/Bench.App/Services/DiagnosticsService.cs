@@ -108,7 +108,7 @@ public sealed class DiagnosticsService(
         var hardware = Try(system.GetHardware, HardwareSnapshot.Unavailable);
         var now = DateTimeOffset.Now;
         var updates = Try(windowsUpdate.Read, new WindowsUpdateState());
-        var info = system.GetSystemInfo();
+        var info = Try(system.GetSystemInfo, new SystemInfo("", "", "", "", 0, 0, DateTimeOffset.Now, false));
         return new MachineFacts(info, volumes, hardware,
             Try(startup.Read, []), performance, Try(() => ReadBoots(performance), []), incidents, since,
             Try(ReadChanges, []), Try(() => ReadRepairs(volumes), new Dictionary<string, RepairRecord>()),

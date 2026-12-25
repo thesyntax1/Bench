@@ -23,6 +23,17 @@ public sealed class ActionJournal(BenchDatabase database)
     public void SetState(string id, ActionState state, long? bytes = null) => database.Execute(
         "UPDATE actions SET state = $s, bytes = COALESCE($b, bytes) WHERE id = $id;", ("$s", state.ToString()), ("$b", bytes), ("$id", id));
 
+    /// <summary>
+    /// Called once at start-up, when no change can still be running: an entry left Pending was cut off by a
+    /// crash or a power cut. Cleanups are handled by the cleanup service because their files are still accounted for.
+    /// </summary>
+    public int MarkInterrupted()
+    {
+        var interrupted = Read(int.MaxValue).Where(r => r.State == ActionState.Pending && r.Kind != ActionKind.Cleanup).ToList();
+        foreach (var record in interrupted) SetState(record.Id, ActionState.Failed);
+        return interrupted.Count;
+    }
+
     public IReadOnlyList<ActionRecord> Read(int limit = 200) =>
         database.Query($"SELECT {Columns} FROM actions ORDER BY created DESC LIMIT $n;", Map, ("$n", limit));
 

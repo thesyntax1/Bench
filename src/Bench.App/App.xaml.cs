@@ -77,6 +77,7 @@ public partial class App : Application
     {
         try
         {
+            services.Journal.MarkInterrupted();
             services.Cleanup.PurgeExpired(DateTimeOffset.Now);
         }
         catch (Exception ex)

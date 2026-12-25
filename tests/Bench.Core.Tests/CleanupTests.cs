@@ -24,6 +24,16 @@ public sealed class CleanupTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     [Fact]
+    public void A_repair_cut_off_by_a_crash_is_marked_failed_but_a_cleanup_is_left_to_the_cleanup()
+    {
+        var repair = _journal.Begin(ActionKind.WindowsRepaired, "Windows", "", Now);
+        var cleanup = _journal.Begin(ActionKind.Cleanup, "temp", "", Now);
+        Assert.Equal(1, _journal.MarkInterrupted());
+        Assert.Equal(ActionState.Failed, _journal.Find(repair.Id)!.State);
+        Assert.Equal(ActionState.Pending, _journal.Find(cleanup.Id)!.State);
+    }
+
+    [Fact]
     public void Preview_changes_nothing_and_skips_recent_files()
     {
         var old = _folder.File("temp/old.tmp", 50, Old);
